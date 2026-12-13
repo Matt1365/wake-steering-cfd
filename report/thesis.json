@@ -1,0 +1,2280 @@
+{
+"kind": "Research report",
+"title": "Wake steering of the IEA 15 MW wind turbine",
+"subtitle": "Actuator-disk RANS simulations in OpenFOAM compared with the FLORIS engineering model, for uniform and atmospheric boundary-layer inflow",
+"author": "Mahdi Asqarian",
+"location": "Bremen, Germany",
+"date": "December 2026",
+"running_head": "Wake steering of the IEA 15 MW wind turbine",
+"abstract": [
+"Wake steering, the intentional yaw misalignment of upstream wind turbines to deflect their wakes away from downstream turbines, is the most mature wind farm flow control strategy. Controllers are designed with fast engineering wake models such as FLORIS, whose accuracy for modern offshore turbines is rarely checked against independent flow simulations. This work develops a transparent Reynolds-averaged Navier–Stokes (RANS) workflow in OpenFOAM for the IEA 15 MW reference turbine (D = 242 m) and compares it with FLORIS (Gauss-curl hybrid model) for a single yawed rotor and for two turbines seven diameters apart at 8 m/s and 6 % turbulence intensity.",
+"The rotors are represented by actuator disks whose thrust follows from the disk-averaged normal velocity (C_T′ formulation), so that free, yawed and waked rotors are treated consistently. A smooth force kernel replaces the usual stair-stepped cylinder of cells, whose volume was found to change by up to 15 % with the yaw angle. The k-ω SST model with ambient-turbulence decay control is used; C_T′ is calibrated per mesh and the ambient turbulence length scale (0.07 D) against the rotor-averaged single-wake velocity at 7 D. A three-mesh study (121k–674k cells) changes this velocity by 0.8 %.",
+"For uniform inflow (phase B1) the CFD finds the optimum yaw angle of the pair at 25° with a gain of total power of +5.2 %, against 24° and +6.1 % in FLORIS. The power loss of the yawed rotor follows cos^p(γ) with p = 1.8–2.0, in agreement with the value of 1.88 used by FLORIS, and the waked turbine produces 40 % of the free turbine's power (FLORIS 38 %). The RANS wake, however, is deflected by only 55–75 % of the FLORIS deflection, which reduces the gain at small yaw angles.",
+"With a neutral atmospheric boundary-layer inflow over rough ground (phase B2; log-law profile with the same 6 % hub-height turbulence intensity), the optimum is found at 20° with +0.5 %, against 24° and +6.2 % in FLORIS with the equivalent power-law shear. The yawed wake becomes tilted, its lower part held near the rotor axis by the ground, and a sensitivity study shows that the higher ambient eddy viscosity of the surface layer reduces the deflection. RANS predictions of wake steering are therefore highly sensitive to the ambient turbulence model. A ready-to-run set-up for Ansys Fluent is provided for an independent cross-check."
+],
+"keywords": "wake steering; yaw control; wind farm flow control; actuator disk; RANS; k-ω SST; OpenFOAM; FLORIS; IEA 15 MW; atmospheric boundary layer",
+"nomenclature": [
+[
+"a",
+"axial induction factor"
+],
+[
+"A",
+"rotor area"
+],
+[
+"C_P, C_T",
+"power and thrust coefficient (free stream)"
+],
+[
+"C_P′, C_T′",
+"power and thrust coefficient referred to the disk velocity"
+],
+[
+"D",
+"rotor diameter, 242.24 m"
+],
+[
+"F",
+"body force of the actuator disk"
+],
+[
+"h",
+"cell size in the mesh core"
+],
+[
+"k",
+"turbulent kinetic energy"
+],
+[
+"ℓ",
+"ambient turbulence length scale"
+],
+[
+"n",
+"unit normal of the rotor disk"
+],
+[
+"p",
+"kinematic pressure; cosine-loss exponent"
+],
+[
+"P",
+"power"
+],
+[
+"T",
+"thrust"
+],
+[
+"TI",
+"turbulence intensity"
+],
+[
+"U∞, U_hub",
+"free-stream / hub-height wind speed"
+],
+[
+"U_n",
+"kernel-averaged velocity normal to the disk"
+],
+[
+"u*",
+"friction velocity"
+],
+[
+"w",
+"force kernel weight"
+],
+[
+"x, y, z",
+"streamwise, lateral and vertical coordinates (origin at the first rotor)"
+],
+[
+"y_c",
+"wake centre (deficit-weighted)"
+],
+[
+"z₀",
+"aerodynamic roughness length"
+],
+[
+"z_h",
+"hub height, 150 m"
+],
+[
+"α",
+"power-law shear exponent"
+],
+[
+"γ",
+"yaw angle"
+],
+[
+"κ",
+"von Kármán constant, 0.41"
+],
+[
+"ν, ν_t",
+"kinematic and eddy viscosity"
+],
+[
+"σ, δ",
+"kernel widths across the disk and at its edge"
+],
+[
+"ω",
+"specific dissipation rate"
+],
+[
+"ABL",
+"atmospheric boundary layer"
+],
+[
+"CFD",
+"computational fluid dynamics"
+],
+[
+"GCH",
+"Gauss-curl hybrid model"
+],
+[
+"LES",
+"large-eddy simulation"
+],
+[
+"RANS",
+"Reynolds-averaged Navier–Stokes"
+],
+[
+"SST",
+"shear stress transport"
+]
+],
+"blocks": [
+{
+"type": "chapter",
+"text": "1  Introduction"
+},
+{
+"type": "h2",
+"text": "1.1  Motivation"
+},
+{
+"type": "p",
+"text": "Wind energy has become one of the main pillars of the transition to a low-carbon electricity system, and the largest share of new capacity is installed in wind farms with tens to hundreds of turbines, more and more of them offshore. Grouping turbines reduces the cost of foundations, cables, grid connection and maintenance, but it also couples the turbines aerodynamically: every rotor extracts momentum from the wind and leaves behind a wake of slower and more turbulent air. A turbine standing in that wake receives less kinetic energy and produces less power. In large offshore farms the resulting wake losses amount to roughly 10–20 % of the annual energy production, and for wind directions aligned with a row of turbines the second turbine can lose half of its power or more [1, 2, 3]. Understanding and reducing these losses is therefore listed among the grand challenges of wind energy science [4, 5]."
+},
+{
+"type": "p",
+"text": "Conventionally every turbine is controlled to maximise its own power, independently of its neighbours. Wind farm flow control abandons this greedy strategy and coordinates the turbines so that the farm as a whole produces more [5]. The most mature concept is wake steering: an upstream turbine is deliberately misaligned with the wind (yawed), so that its rotor thrust acquires a lateral component and deflects the wake sideways. The yawed turbine loses some power, approximately in proportion to cos^p(γ) of the yaw angle γ with an exponent p between about 1.4 and 3, but the downstream turbine is freed from part of the wake deficit and gains more than its neighbour loses. Wind tunnel experiments, large-eddy simulations and, since 2017, several field campaigns at commercial wind farms have demonstrated this effect [6, 7, 8, 9, 10, 11]."
+},
+{
+"type": "p",
+"text": "The design of a wake-steering controller relies on fast engineering wake models, which are evaluated thousands of times within an optimisation. The most widely used open-source tool is FLORIS, developed at the US National Renewable Energy Laboratory [12], which combines a self-similar Gaussian velocity deficit with analytical deflection models and, since 2021, with corrections for the secondary effects of the vortices that a yawed rotor sheds [13, 14]. These models are calibrated on large-eddy simulations and measurements. Computational fluid dynamics (CFD) of the Reynolds-averaged Navier–Stokes (RANS) type sits between the two: it resolves the three-dimensional mean flow at a cost that allows parameter sweeps on a workstation, but its accuracy for yawed wakes depends strongly on the turbulence model and on how the rotor is represented [15, 16]."
+},
+{
+"type": "h2",
+"text": "1.2  Objectives"
+},
+{
+"type": "p",
+"text": "This work builds a transparent and fully reproducible RANS workflow for wake steering of a modern offshore turbine and compares it with the engineering model that is used for controller design. The specific objectives are:"
+},
+{
+"type": "numbered",
+"items": [
+"to set up an actuator-disk RANS model of the IEA 15 MW reference turbine [17] in OpenFOAM [18] that treats aligned and yawed rotors, and rotors in a wake, consistently;",
+"to verify the model (iterative convergence, mesh independence, representation of the yawed disk) and to calibrate its single free parameter against the engineering model for the unyawed single wake;",
+"to compute the wake of a single yawed rotor (deflection, deficit, power loss) for yaw angles from 0° to 30° and to compare it with FLORIS;",
+"to compute two turbines seven diameters apart and determine the yaw angle that maximises their combined power, again in comparison with FLORIS;",
+"to repeat the comparison with a more realistic sheared, neutral atmospheric boundary-layer inflow over rough ground (phase B2) and to quantify how the inflow model changes the conclusions;",
+"to provide the set-up for an independent cross-check with the commercial solver Ansys Fluent."
+],
+"instance": 1
+},
+{
+"type": "h2",
+"text": "1.3  Scope and approach"
+},
+{
+"type": "p",
+"text": "All simulations use the IEA 15 MW turbine (rotor diameter D = 242.24 m, hub height 150 m) at a hub-height wind speed of 8 m/s, below rated speed, where the thrust coefficient is C_T = 0.778 and the power is 6.39 MW. The ambient turbulence intensity is 6 %. Phase B1 uses uniform inflow without shear, which isolates the effect of yaw and allows the hub-height plane to be treated as a plane of symmetry; phase B2 adds the logarithmic wind profile of a neutral atmospheric surface layer and the ground. The turbines are modelled as actuator disks, the turbulence by the k-ω SST model [19]. The engineering reference is FLORIS version 4 with the Gauss-curl-hybrid model [14]."
+},
+{
+"type": "p",
+"text": "The main results can be stated at the outset. The RANS model finds the optimum yaw angle of the pair at 25°, against 24° in FLORIS, with a gain of total power of +5.2 % against +6.1 %. It reproduces the power loss of the yawed rotor with an effective exponent p of 1.8–2.0, without assuming it, and the power ratio of the waked to the free turbine within 0.02. Its wake, however, is deflected less than in FLORIS, by 55–75 %, so that the gain at small yaw angles is smaller. The reasons, and the influence of the sheared inflow, are discussed in the later chapters."
+},
+{
+"type": "h2",
+"text": "1.4  Outline"
+},
+{
+"type": "p",
+"text": "Chapter 2 reviews the literature on wind turbine wakes, their engineering models, yawed wakes and wake steering, and the use of CFD for these flows. Chapter 3 summarises the theory: momentum theory of the aligned and yawed actuator disk, the RANS equations with the k-ω SST model, and the engineering model. Chapter 4 describes the numerical method in detail, including the mesh generator, the smooth force kernel, the thrust iteration and the calibration. Chapter 5 presents verification and calibration, Chapter 6 the results for uniform inflow (phase B1), Chapter 7 the results for the atmospheric boundary layer (phase B2) and the comparison of both phases. Chapter 8 discusses the findings and their limitations, and Chapter 9 concludes. The appendices list the run matrix, the solver settings and the Fluent set-up."
+},
+{
+"type": "chapter",
+"text": "2  Literature review"
+},
+{
+"type": "h2",
+"text": "2.1  Structure of a wind turbine wake"
+},
+{
+"type": "p",
+"text": "The wake of a wind turbine is conventionally divided into a near wake and a far wake [20, 21]. In the near wake, extending about two to four diameters downstream, the flow is dominated by the rotor geometry: the pressure behind the rotor recovers, the wake expands, tip vortices form a helical shear layer and the hub and tower leave their own signatures. The velocity deficit in this region has a top-hat or double-humped shape. Momentum theory predicts that the induction factor doubles from the rotor plane to the end of the pressure recovery, so that the minimum velocity in the near wake is considerably lower than at the rotor. In the far wake the shear layer has grown to the wake centre, the details of the rotor are forgotten, and the velocity deficit becomes approximately self-similar with a Gaussian shape whose width grows almost linearly with distance and whose depth decays."
+},
+{
+"type": "p",
+"text": "The recovery of the wake is controlled by turbulent mixing with the surrounding flow. Ambient turbulence of the atmospheric boundary layer and the turbulence generated in the shear layer of the wake itself both contribute; higher ambient turbulence leads to faster recovery and shorter wakes. Wakes therefore recover considerably more slowly offshore, where the sea surface is smooth and the turbulence intensity low, than over land [1, 3]. In wind farms the wakes of many turbines merge and interact with the boundary layer as a whole, which leads to the concept of the wind farm as a canopy that extracts momentum from the atmosphere [2, 22]."
+},
+{
+"type": "h2",
+"text": "2.2  Engineering wake models"
+},
+{
+"type": "p",
+"text": "The first analytical wake model, due to Jensen [23] and Katić et al. [24], assumes a top-hat velocity deficit in a wake that expands linearly with a wake decay constant, and conservation of mass across the wake. Its simplicity made it the standard in wind farm design software for decades. Frandsen et al. [25] derived a top-hat model from momentum conservation. Bastankhah and Porté-Agel [26] replaced the top hat by a Gaussian profile, derived the maximum deficit from conservation of mass and momentum, and showed much better agreement with wind tunnel data and large-eddy simulations. The Gaussian model is the basis of most present engineering tools; its wake growth rate is related to the local turbulence intensity [27]. The deficits of several turbines are combined by superposition rules, of which the sum of squares and linear superposition are the most common."
+},
+{
+"type": "p",
+"text": "These models are steady and kinematic: they predict the time-averaged velocity at hub height or over a rotor disk from a few parameters, in milliseconds. Their accuracy depends on the calibration of the wake growth rate, and they cannot by themselves describe effects that change the topology of the wake, such as the curling of a yawed wake. Their speed nevertheless makes them indispensable for layout optimisation and controller design."
+},
+{
+"type": "h2",
+"text": "2.3  Wakes of yawed rotors"
+},
+{
+"type": "p",
+"text": "When a rotor is yawed by an angle γ, the thrust force, which acts normal to the rotor plane, acquires a lateral component T sin γ. By momentum conservation the wake is deflected in the opposite direction. Early wind tunnel experiments confirmed the deflection and its dependence on yaw angle and thrust [28], and Adaramola and Krogstad [6] showed with two model turbines that yawing the upstream turbine can increase the combined power. Jiménez et al. [29] used large-eddy simulation with an actuator disk to characterise the deflection and proposed a simple model in which the initial skew angle of the wake is proportional to C_T cos²γ sin γ and the wake expands linearly. This model formed the basis of the first version of FLORIS [8]."
+},
+{
+"type": "p",
+"text": "Bastankhah and Porté-Agel [13] carried out detailed stereoscopic PIV measurements behind a yawed model turbine in a turbulent boundary layer. They derived the initial wake skew angle from a budget of mass and momentum in the near wake, θ ≈ 0.3γ/cos γ · (1 − √(1 − C_T cos γ)), introduced a potential core whose length depends on yaw and turbulence, and extended the Gaussian model to yawed wakes. They also documented the formation of a counter-rotating vortex pair in the wake cross-section under strong yaw and a vertical displacement of the wake centre. These features change the shape of the wake from circular to kidney-shaped."
+},
+{
+"type": "p",
+"text": "Howland et al. [30] studied a non-rotating porous disk in yaw in uniform inflow, both in the wind tunnel and in large-eddy simulations with actuator disk and actuator line models. They showed that a porous disk produces realistic wake deflections and identified the curled wake: the lateral force sheds streamwise vorticity at the top and bottom edges of the disk, a counter-rotating vortex pair that advects the wake laterally and deforms it. Shapiro et al. [31] derived the spanwise distribution of shed vorticity from lifting-line theory and found an elliptic distribution, which leads to a simple expression for the initial lateral velocity. Martínez-Tossas et al. [32] built on these findings a control-oriented curled-wake model that solves a simplified form of the Navier–Stokes equations, and compared it with large-eddy simulations in uniform inflow and in a neutral atmospheric boundary layer. Wind tunnel experiments by Bartl et al. [33] showed that inflow shear and turbulence make the curled wake asymmetric and change the deflection."
+},
+{
+"type": "p",
+"text": "King et al. [14] incorporated the effect of these vortices into the Gaussian framework of FLORIS as the Gauss-curl hybrid (GCH) model. It accounts for two secondary effects of wake steering: yaw-added recovery, in which the vortices enhance the mixing and accelerate the recovery of the deflected wake, and secondary steering, in which the vortices shed by a yawed upstream turbine deflect the wake of an aligned downstream turbine. The model was validated against large-eddy simulations of arrays with two to 38 turbines. The GCH model is the default in FLORIS and is the reference model of this work."
+},
+{
+"type": "h2",
+"text": "2.4  Wake steering in practice"
+},
+{
+"type": "p",
+"text": "Fleming et al. [7] compared wake redirection by yaw, by rotor tilt and by individual pitch control in large-eddy simulations with the SOWFA code and found yaw to be the most practical. Gebraad et al. [8] developed the parametric FLORIS model and used it to optimise the yaw angles of a small wind farm, with the optimised settings confirmed in LES. The first field campaigns followed. Fleming et al. [9] implemented a schedule of yaw offsets on two closely spaced turbines of a commercial onshore farm and found an increase of the combined energy in line with the model predictions. Howland et al. [10] optimised yaw angles with an analytic gradient method for a six-turbine array in Alberta and measured statistically significant power increases of 7–13 % for wind speeds near the site average in the selected wind directions, and 28–47 % at low wind speeds. Doekemeijer et al. [11] tested open-loop wake steering on three-turbine arrays at an onshore farm in complex terrain in Italy and concluded that wake steering does not yet lead to consistent gains, because of model errors, wind direction variability and measurement uncertainty. Simley et al. [34] analysed the wind-speed dependence of the gain at a commercial plant. Meyers et al. [5] review these experiences and identify better flow models, uncertainty and the interaction with the atmosphere as the main open questions."
+},
+{
+"type": "h2",
+"text": "2.5  CFD of wind turbine wakes"
+},
+{
+"type": "h3",
+"text": "2.5.1  Rotor models"
+},
+{
+"type": "p",
+"text": "Resolving the blades of a utility-scale rotor in a wind farm simulation is far too expensive. The rotor is therefore represented by body forces [15, 35]. The actuator disk spreads the rotor thrust (and optionally the torque) over a disk; in its simplest form the thrust is uniform and derived from momentum theory. The actuator line represents each blade by a rotating line of forces computed from airfoil data [36] and resolves tip vortices and the rotation of the wake, at the price of time-accurate simulation with fine resolution. For the time-averaged wake a few diameters downstream, the actuator disk without rotation gives results close to the actuator line [30, 32]."
+},
+{
+"type": "p",
+"text": "A practical difficulty of the actuator disk is the reference velocity of the thrust. Momentum theory refers C_T to the undisturbed upstream velocity, which is not defined for a turbine in a wake or in yaw. Calaf et al. [22] therefore formulated the thrust with the velocity averaged over the disk itself and the disk-based coefficient C_T′ = C_T/(1 − a)², which is now standard in wind farm LES. Shapiro et al. [37] showed that when the disk force is filtered over a few grid cells, the disk velocity is over-predicted and the power over-estimated by 10 % or more unless a correction is applied, and derived the correction from a vortex cylinder model. In the present work the same issue is handled by calibrating C_T′ on each mesh (Section 4.5)."
+},
+{
+"type": "h3",
+"text": "2.5.2  RANS and LES"
+},
+{
+"type": "p",
+"text": "Large-eddy simulation resolves the energetic turbulent eddies and is the reference method for wake research [3, 38], but a converged mean wake requires simulated times of the order of an hour of real flow and large computing resources. RANS solves for the mean flow only and models all turbulence; a steady wake simulation costs minutes to hours on a workstation. It is however known that standard two-equation models over-predict the turbulence in the wake shear layer and therefore the wake recovery, especially in the near wake. Van der Laan et al. [16, 39] introduced the k-ε-fP model, in which the eddy-viscosity coefficient is reduced in regions of strong velocity gradients, and obtained much better agreement with LES for single and double wakes. Such modified models are not available in standard OpenFOAM; here the standard k-ω SST model is used and its behaviour is documented and calibrated."
+},
+{
+"type": "h3",
+"text": "2.5.3  Inflow turbulence and the atmospheric boundary layer"
+},
+{
+"type": "p",
+"text": "Two-equation models have a property that is easily overlooked: in uniform flow without shear, the turbulence specified at the inlet decays with distance, because the dissipation is not balanced by production. Spalart and Rumsey [40] analysed this decay, distinguished inflow from ambient values, and showed that source terms can sustain the ambient turbulence. OpenFOAM's implementation of the k-ω SST model offers such sources as the decay control option, which is used in phase B1."
+},
+{
+"type": "p",
+"text": "In the atmospheric surface layer, by contrast, turbulence is produced by the shear of the wind profile over the rough ground. Richards and Hoxey [41] derived inlet profiles of velocity, turbulent kinetic energy and dissipation that are an exact solution of the k-ε model for a horizontally homogeneous surface layer, together with matching wall functions; Hargreaves and Wright [42] showed how difficult it is to keep these profiles unchanged through an empty domain in commercial codes, and Richards and Norris [43] extended the approach to other models. Hu et al. [44] and Juretić and Kozmar [45] applied it to the k-ω SST model. Phase B2 of this work follows this approach."
+},
+{
+"type": "p",
+"text": "Table 1 summarises the studies on yawed wakes and wake steering that are most relevant for this work, grouped by method."
+},
+{
+"type": "table",
+"rows": [
+[
+"Study",
+"Method",
+"Rotor / inflow",
+"Main finding used here"
+],
+[
+"Medici & Alfredsson 2006 [28]",
+"wind tunnel",
+"model turbine",
+"wake deflection by yaw"
+],
+[
+"Jiménez et al. 2010 [29]",
+"LES, actuator disk",
+"uniform and ABL",
+"initial skew angle model"
+],
+[
+"Adaramola & Krogstad 2011 [6]",
+"wind tunnel",
+"two model turbines",
+"yawing T1 raises total power"
+],
+[
+"Fleming et al. 2014 [7]",
+"LES (SOWFA)",
+"NREL 5 MW, ABL",
+"yaw is the most practical redirection"
+],
+[
+"Howland et al. 2016 [30]",
+"wind tunnel + LES",
+"porous disk, uniform",
+"curled wake, vortex pair"
+],
+[
+"Bastankhah & Porté-Agel 2016 [13]",
+"PIV + theory",
+"model turbine, boundary layer",
+"Gaussian yawed-wake model"
+],
+[
+"Gebraad et al. 2016 [8]",
+"LES + parametric model",
+"NREL 5 MW farm",
+"FLORIS, yaw optimisation"
+],
+[
+"Shapiro et al. 2018 [31]",
+"lifting-line theory",
+"yawed rotor",
+"elliptic shed vorticity"
+],
+[
+"Bartl et al. 2018 [33]",
+"wind tunnel",
+"model turbine, shear/TI",
+"inflow alters curled wake"
+],
+[
+"Martínez-Tossas et al. 2019 [32]",
+"simplified NS + LES",
+"uniform and ABL",
+"curled-wake model"
+],
+[
+"Fleming et al. 2019 [9]",
+"field campaign",
+"two commercial turbines",
+"gain in line with models"
+],
+[
+"Howland et al. 2019 [10]",
+"field campaign",
+"six-turbine array",
+"7–13 % at mean wind speeds"
+],
+[
+"King et al. 2021 [14]",
+"model + LES",
+"2–38 turbines",
+"GCH: secondary effects"
+],
+[
+"Doekemeijer et al. 2021 [11]",
+"field campaign",
+"three-turbine arrays",
+"gains not yet consistent"
+]
+],
+"caption": "Selected studies on yawed wakes and wake steering.",
+"widths": [
+2900,
+1800,
+2000,
+2370
+]
+},
+{
+"type": "h2",
+"text": "2.6  Research gap and contribution"
+},
+{
+"type": "p",
+"text": "Most published high-fidelity studies of wake steering use LES of older and smaller turbines (NREL 5 MW, wind tunnel models). For the current generation of 15 MW offshore turbines, controller design relies almost entirely on engineering models such as FLORIS. A transparent, reproducible RANS study that compares the two for the IEA 15 MW reference turbine, documents every modelling choice and quantifies the influence of mesh, rotor representation and inflow model, is useful both as an independent check of the engineering model and as a starting point for faster CFD-based optimisation. The contributions of this work are:"
+},
+{
+"type": "bullets",
+"items": [
+"an actuator-disk formulation for OpenFOAM with a smooth force kernel that represents yawed and aligned disks equally well, and a disk-velocity based thrust iteration that applies the same C_T′ to free, yawed and waked rotors;",
+"a verification of the method, including a three-mesh study and a demonstration that a stair-stepped disk of cells introduces errors of up to 15 % in the disk volume as the yaw angle changes;",
+"a systematic comparison of single and pair wakes for yaw angles of 0–30° with FLORIS, for uniform and for atmospheric boundary-layer inflow;",
+"an open repository with all scripts, results, animations and a ready-to-run Fluent set-up."
+]
+},
+{
+"type": "chapter",
+"text": "3  Theory"
+},
+{
+"type": "h2",
+"text": "3.1  One-dimensional momentum theory"
+},
+{
+"type": "p",
+"text": "Consider a stream tube through an ideal actuator disk of area A in a uniform flow of velocity U∞. The disk reduces the velocity at the rotor to U_d = U∞(1 − a), where a is the axial induction factor, and far downstream to U∞(1 − 2a). Conservation of mass and momentum and Bernoulli's equation upstream and downstream of the disk give the thrust and power [46, 47]:"
+},
+{
+"type": "eq",
+"text": "T = ½ ρ A U∞² C_T,   C_T = 4a(1 − a)"
+},
+{
+"type": "eq",
+"text": "P = ½ ρ A U∞³ C_P,   C_P = 4a(1 − a)²"
+},
+{
+"type": "p",
+"text": "The power coefficient has its maximum C_P = 16/27 at a = 1/3, the Betz limit [48]. For the IEA 15 MW turbine at 8 m/s, C_T = 0.778 corresponds to a = 0.264. Figure 1 shows both curves and the operating point."
+},
+{
+"type": "p",
+"text": "Because U_d = U∞(1 − a), the thrust can equally be written with the disk velocity:"
+},
+{
+"type": "eq",
+"text": "T = ½ ρ A C_T′ U_d²,   C_T′ = C_T/(1 − a)² = 4a/(1 − a)"
+},
+{
+"type": "eq",
+"text": "P = ½ ρ A C_P′ U_d³,   C_P′ = C_P/(1 − a)³"
+},
+{
+"type": "p",
+"text": "For C_T = 0.778, C_T′ = 1.438. The advantage of (3) is that U_d is a local quantity that can be evaluated in a simulation for any turbine, whether it stands in free flow, in a wake or in yaw, whereas U∞ is undefined in the latter two cases [22]. If C_T′ is kept constant, the turbine responds to a reduced inflow with the same induction as in free flow, which corresponds to operation at constant tip-speed ratio and blade pitch, as in region 2 of the power curve."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_momentum_theory.png",
+"caption": "Momentum theory: thrust and power coefficients versus induction factor (left) and the disk-based thrust coefficient (right), with the operating point of the IEA 15 MW turbine at 8 m/s and the values of C_T′ calibrated on the three meshes of this work.",
+"width": 600,
+"short": "Momentum theory: thrust and power coefficients versus induction factor (left) and the disk-based thrust coefficient (right), with the operating point of the IEA 15 MW turbine at 8 m/s and the values of C_T′ calibrated on the three meshes of this work."
+},
+{
+"type": "h2",
+"text": "3.2  The yawed actuator disk"
+},
+{
+"type": "p",
+"text": "For a disk with unit normal n = (cos γ, sin γ, 0) in a flow along x, only the velocity component normal to the disk contributes to the thrust, which acts along n. With the normal velocity averaged over the disk, U_n = ⟨U·n⟩, the force on the fluid is"
+},
+{
+"type": "eq",
+"text": "F = −½ ρ A C_T′ U_n² n"
+},
+{
+"type": "p",
+"text": "and has a lateral component −T sin γ that deflects the wake. If the induction is assumed to be unchanged by yaw, U_n ≈ U∞(1 − a) cos γ, so that T ∝ cos²γ and P ∝ cos³γ. Measurements and simulations show smaller power losses than cos³γ, with exponents typically between about 1.4 and 2, because the induction of a yawed rotor is reduced and the flow through the disk is not one-dimensional [13, 30]. FLORIS models the power of a yawed turbine as P(γ) = P(0) cos^p(γ) with p = 1.88 for the IEA 15 MW turbine. In the present simulations p is not prescribed: P ∝ U_n³ follows from the computed normal velocity, so that the effective exponent is a result."
+},
+{
+"type": "p",
+"text": "Several estimates of the initial wake deflection exist. Jiménez et al. [29] give the initial skew angle ξ ≈ ½ C_T cos²γ sin γ, Bastankhah and Porté-Agel [13] the expression quoted in Section 2.3. For C_T = 0.778 and γ = 20° they give 0.12 and 0.05 rad, which illustrates the uncertainty of the near-wake models on which the far-wake deflection is built."
+},
+{
+"type": "h2",
+"text": "3.3  Reynolds-averaged Navier–Stokes equations"
+},
+{
+"type": "p",
+"text": "The atmospheric flow around the turbines is incompressible at the speeds considered. The time-averaged continuity and momentum equations for the mean velocity U_i and the kinematic pressure p are"
+},
+{
+"type": "eq",
+"text": "∂U_i/∂x_i = 0"
+},
+{
+"type": "eq",
+"text": "∂(U_j U_i)/∂x_j = −∂p/∂x_i + ∂/∂x_j [ (ν + ν_t)(∂U_i/∂x_j + ∂U_j/∂x_i) ] + f_i"
+},
+{
+"type": "p",
+"text": "where the Reynolds stresses are modelled with the Boussinesq hypothesis and the eddy viscosity ν_t, and f_i is the body force of the actuator disks per unit mass. The Reynolds number based on the rotor diameter is of order 10⁸, so that the molecular viscosity is negligible away from walls."
+},
+{
+"type": "h2",
+"text": "3.4  The k-ω SST turbulence model"
+},
+{
+"type": "p",
+"text": "The shear stress transport model of Menter [19] combines the k-ω model near walls with the k-ε model in the free stream through a blending function F₁. Transport equations are solved for the turbulent kinetic energy k and the specific dissipation rate ω:"
+},
+{
+"type": "eq",
+"text": "∂(U_j k)/∂x_j = P̃_k − β* k ω + ∂/∂x_j [ (ν + σ_k ν_t) ∂k/∂x_j ]"
+},
+{
+"type": "eq",
+"text": "∂(U_j ω)/∂x_j = (γ/ν_t) P_k − β ω² + ∂/∂x_j [ (ν + σ_ω ν_t) ∂ω/∂x_j ] + 2(1 − F₁) σ_ω2 (1/ω) ∂k/∂x_j ∂ω/∂x_j"
+},
+{
+"type": "eq",
+"text": "ν_t = a₁ k / max(a₁ ω, S F₂)"
+},
+{
+"type": "p",
+"text": "with the production P_k = ν_t S², its limited form P̃_k = min(P_k, 10 β* k ω), the strain rate magnitude S and the standard constants (β* = 0.09, a₁ = 0.31). In uniform flow without shear, P_k = 0 and the equations reduce to dk/dt = −β* k ω and dω/dt = −β ω², so the inflow turbulence decays. The decay control option adds the sources β* k∞ ω∞ and β ω∞² to the right-hand sides, which exactly balance the decay of the ambient values k∞ and ω∞ [40]. The ambient values follow from the turbulence intensity and a length scale ℓ:"
+},
+{
+"type": "eq",
+"text": "k∞ = 1.5 (TI U∞)²,   ω∞ = √k∞ / (C_μ^¼ ℓ)"
+},
+{
+"type": "p",
+"text": "The ambient eddy viscosity is ν_t,∞ = k∞/ω∞ = C_μ^¼ √k∞ ℓ. While the turbulence intensity is a measured quantity, the length scale is not uniquely defined for uniform inflow; its value controls the wake recovery and is the single calibrated parameter of phase B1 (Section 5.4)."
+},
+{
+"type": "h2",
+"text": "3.5  The engineering reference model"
+},
+{
+"type": "p",
+"text": "In the Gaussian model [13, 26] the normalised velocity deficit in the far wake of a single turbine is"
+},
+{
+"type": "eq",
+"text": "ΔU/U∞ = C(x) exp( −(y − δ)²/(2σ_y²) − z²/(2σ_z²) )"
+},
+{
+"type": "p",
+"text": "with the wake widths σ_y, σ_z growing linearly with downstream distance at a rate proportional to the local turbulence intensity, the maximum deficit C(x) obtained from momentum conservation, and the lateral deflection δ(x) integrated from the initial skew angle. The GCH model of King et al. [14] adds the transverse velocities induced by the shed vortices, which produce yaw-added recovery and secondary steering. In this work FLORIS 4.7 is used with its default GCH configuration, the IEA 15 MW turbine definition distributed with FLORIS (D = 242.24 m, hub height 150 m, C_T(8 m/s) = 0.778, P(8 m/s) = 6.39 MW, cosine-loss exponent 1.88), no wind shear and veer in phase B1, a power-law shear in phase B2, and a turbulence intensity of 6 %."
+},
+{
+"type": "chapter",
+"text": "4  Numerical method"
+},
+{
+"type": "h2",
+"text": "4.1  Overview of the workflow"
+},
+{
+"type": "p",
+"text": "The workflow consists of Python scripts that generate OpenFOAM cases, run the solver and post-process the results; all of them are part of the repository. The main steps are:"
+},
+{
+"type": "numbered",
+"items": [
+"generation of a structured hexahedral mesh with the OpenFOAM utility blockMesh from a dictionary written by the Python module case.py;",
+"computation of the force kernel of every disk on the cell centres and distribution of the thrust over the cells (Section 4.4);",
+"solution of the steady RANS equations with simpleFoam for a fixed set of disk forces;",
+"evaluation of the disk velocities, update of the thrust and repetition of steps 2–4 until the thrust is converged (Section 4.5);",
+"post-processing: hub-height planes, profiles, wake centres, rotor-averaged velocities and power."
+],
+"instance": 2
+},
+{
+"type": "p",
+"text": "All quantities are non-dimensional with the rotor diameter D and the hub-height wind speed U∞; dimensional results are obtained with D = 242.24 m and U∞ = 8 m/s."
+},
+{
+"type": "h2",
+"text": "4.2  Computational domain and boundary conditions (phase B1)"
+},
+{
+"type": "p",
+"text": "The domain extends from x = −5 D to 20 D in the flow direction and from y = −4 D to 4 D laterally (Figure 2). The first turbine is at the origin, the second turbine of the pair at x = 7 D. Since uniform inflow without shear has no preferred vertical direction, the flow is symmetric about the horizontal plane through the hubs, also for a yawed rotor, which is rotated about the vertical axis. Only the upper half, 0 ≤ z ≤ 3 D, is computed, with a symmetry plane at z = 0. This halves the cost without any loss of accuracy for the symmetric problem; the price is that the rotor is cut in half and that effects which break the symmetry (shear, ground, wake rotation) are excluded, which is the purpose of phase B2."
+},
+{
+"type": "p",
+"text": "At the inlet the velocity U = (1, 0, 0) and the turbulence values k∞ and ω∞ are prescribed. The outlet has a fixed pressure p = 0 and an inlet–outlet condition for the other variables, which acts as a zero gradient for outflow and prevents spurious inflow. The lateral and top boundaries are slip walls. The blockage ratio of the half rotor (π/8) to the half cross-section (8 D × 3 D) is 1.6 %."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_domain.png",
+"caption": "Computational domain of phase B1 (top view and side view) with the boundary conditions, the uniform mesh core and the positions of the two rotors.",
+"width": 600,
+"short": "Computational domain of phase B1 (top view and side view) with the boundary conditions, the uniform mesh core and the positions of the two rotors."
+},
+{
+"type": "h2",
+"text": "4.3  Mesh"
+},
+{
+"type": "p",
+"text": "The mesh consists of one structured hexahedral block. A core region −1 ≤ x ≤ 16, |y| ≤ 1.5, 0 ≤ z ≤ 1 (in D) contains cubic cells of edge length h and encloses both rotors, their wakes up to 9 D behind the second turbine and the deflection of the wake. Outside the core the cells grow geometrically with a ratio of 1.15 towards the boundaries. The number of cells and the expansion ratio of each outer segment are computed so that the first outer cell has the size h, which avoids jumps in cell size; the grading is passed to blockMesh as a multi-section grading of the single block. Three meshes with h = D/8, D/12 and D/16 (30, 20 and 15 m) were generated (Table 2, Figure 3). Because the block is structured, cell centres and volumes are known analytically, which makes the force kernel and the post-processing straightforward and fast."
+},
+{
+"type": "table",
+"rows": [
+[
+"Mesh",
+"h / D",
+"h [m]",
+"Cells",
+"Cells across the rotor"
+],
+[
+"D/8",
+"0.125",
+"30.3",
+"121,176",
+"8"
+],
+[
+"D/12",
+"0.0833",
+"20.2",
+"336,536",
+"12"
+],
+[
+"D/16",
+"0.0625",
+"15.1",
+"674,424",
+"16"
+]
+],
+"caption": "Meshes of phase B1 (half domain)."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_mesh_views.png",
+"caption": "Mesh D/8: hub-height plane with the two rotors (left) and cross-section at the first rotor (right). Every grid line is shown.",
+"width": 600,
+"short": "Mesh D/8: hub-height plane with the two rotors (left) and cross-section at the first rotor (right)"
+},
+{
+"type": "h2",
+"text": "4.4  Actuator disk with a smooth force kernel"
+},
+{
+"type": "p",
+"text": "The thrust of each disk must be distributed over the cells. The obvious choice, selecting all cells whose centres lie inside a thin cylinder and applying a uniform force density, works for an aligned disk but fails for a yawed one: on a Cartesian mesh the set of selected cells changes in discrete steps as the disk is rotated. On mesh D/8 with a disk thickness of 2h, the volume of the selected cells varies between 85 % and 112 % of its value at 0° for yaw angles between 0° and 30° (Figure 4). Since the disk velocity is averaged over the same cells, the thrust and power of a yawed turbine then depend on the arbitrary staircase rather than on the physics. In an early version of this work this produced a non-monotonic power curve versus yaw angle; the finding motivated the kernel formulation used throughout."
+},
+{
+"type": "p",
+"text": "The force is instead distributed with a smooth kernel, similar to the filtered disks of LES [22, 37]. For a cell centre at axial distance s from the disk plane and radial distance r from the disk axis, the weight is"
+},
+{
+"type": "eq",
+"text": "w = exp( −(s/σ)² ) · ½ [ 1 − tanh( (r − R)/δ ) ]"
+},
+{
+"type": "p",
+"text": "with R = D/2, σ = h and δ = h/2. Cells with w < 10⁻³ are ignored. The force density in cell i is f_i = T w_i / Σ_j w_j V_j, so that the total force equals the thrust exactly. The integral of the kernel varies by less than 0.13 % between 0° and 30° (Figure 4). The disk velocity is the kernel-weighted average"
+},
+{
+"type": "eq",
+"text": "U_n = Σ_i w_i V_i (U_i · n) / Σ_i w_i V_i"
+},
+{
+"type": "p",
+"text": "OpenFOAM's built-in actuator-disk source of the version used (v1912) applies the force only in the axial direction of the disk component by component and therefore produces no lateral force for a yawed disk; it could not be used. Coded sources require a compiler environment that was not available. The kernel was therefore implemented with the standard vectorSemiImplicitSource option: the cells of each disk are sorted into twelve groups of similar weight, and each group receives its share of the force through one source entry that selects its cells by their centre points. The force density follows the kernel to within the bin width of 1/12 of the maximum weight."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_kernel.png",
+"caption": "Force kernel on mesh D/8 at hub height for yaw 0° and 30° (left, centre) and the volume of the disk representation versus yaw angle (right): a stair-stepped cylinder of cells changes by up to 15 %, the smooth kernel by less than 0.2 %.",
+"width": 600,
+"short": "Force kernel on mesh D/8 at hub height for yaw 0° and 30° (left, centre) and the volume of the disk representation versus yaw angle (right): a stair-stepped cylinder of cells changes by up to 15 %, the smooth kernel by less than 0.2 %."
+},
+{
+"type": "h2",
+"text": "4.5  Thrust iteration and calibration of C_T′"
+},
+{
+"type": "p",
+"text": "The thrust of each disk depends on its velocity, which depends on the thrust of all disks. The coupled problem is solved by an outer iteration around the steady solver:"
+},
+{
+"type": "code",
+"lines": [
+"T_i  <- 1/2 C_T' A (1-a)^2               initial guess, 0.75 of it for waked rotors",
+"repeat",
+"    write the force kernels with the current T_i",
+"    run simpleFoam: 500 iterations (first step) or 150 iterations",
+"    U_n,i <- kernel-weighted normal velocity of disk i",
+"    T_i,new <- 1/2 C_T' A U_n,i^2",
+"    change <- max_i |T_i,new - T_i| / T_i",
+"    T_i <- T_i + 0.6 (T_i,new - T_i)          under-relaxation",
+"until change < 2e-3 (at least four steps)"
+]
+},
+{
+"type": "p",
+"text": "Here A = π/8 is the area of the half rotor in the half domain. The thrust typically converges in four outer steps (Section 5.1). Power is evaluated from P ∝ U_n³ ((4)) and scaled with the FLORIS power of the free turbine, 6.39 MW, so that both models give the same power for the free unyawed turbine and all comparisons concern the changes caused by wakes and yaw."
+},
+{
+"type": "p",
+"text": "Because the force is spread over several cells, the disk-averaged velocity is higher than in ideal momentum theory, and using the ideal C_T′ would give too high a thrust [37]. Instead of an analytical correction, C_T′ is calibrated on each mesh: a single unyawed turbine is computed with the thrust prescribed from the free-stream velocity, T = ½ A C_T U∞² with C_T = 0.778, and C_T′ is obtained from the resulting disk velocity, C_T′ = 2T/(A U_n²). This value is then used for all yawed and waked rotors on the same mesh. By construction, the free unyawed turbine has exactly the thrust of the IEA 15 MW turbine; for all other cases the thrust follows from the computed disk velocity."
+},
+{
+"type": "h2",
+"text": "4.6  Solver settings"
+},
+{
+"type": "p",
+"text": "The steady incompressible solver simpleFoam of OpenFOAM v1912 is used with the SIMPLEC algorithm [49] (consistent formulation), under-relaxation of 0.85 for velocity and 0.7 for k and ω, and no relaxation of the pressure. Convection of momentum is discretised with the bounded linear-upwind scheme (second order) with a cell-limited gradient, convection of k and ω with the first-order upwind scheme, and diffusion with central differences. The pressure equation is solved with the geometric–algebraic multigrid solver (GAMG), the other equations with a symmetric Gauss–Seidel smoother. The molecular viscosity corresponds to Re = 10⁵, which is irrelevant in the absence of walls since ν_t ≫ ν. The complete dictionaries are listed in Appendix B."
+},
+{
+"type": "h2",
+"text": "4.7  Post-processing"
+},
+{
+"type": "p",
+"text": "Velocities at hub height are taken from the first cell layer above the symmetry plane (z = h/2); lateral profiles are interpolated linearly in x. The wake centre y_c at a given x is defined as the deficit-weighted mean, y_c = ∫ y (1 − u) dy / ∫ (1 − u) dy, over the whole width of the domain, and the same definition is applied to the FLORIS hub-height planes. Rotor-averaged velocities are computed over a (half) disk of diameter D centred on the rotor axis. All post-processing is in the scripts analyse.py, report_figures.py and animate.py."
+},
+{
+"type": "h2",
+"text": "4.8  Set-up for Ansys Fluent"
+},
+{
+"type": "p",
+"text": "To allow an independent cross-check with a commercial solver, the D/8 mesh is exported to the Fluent format with the OpenFOAM utility foamMeshToFluent and accompanied by a journal and a step-by-step GUI description (Appendix C). The thrust is applied as a momentum source in a cell zone that Fluent separates from the fluid zone with a cylindrical cell register; the ambient turbulence is sustained by constant source terms in the k and ω equations that are equivalent to OpenFOAM's decay control. The Fluent set-up uses a uniform force density, which is the standard approach without user-defined functions; for the unyawed disk it applies the same total thrust. These files were generated but could not be run within this work, because Fluent was not available."
+},
+{
+"type": "chapter",
+"text": "5  Verification and calibration"
+},
+{
+"type": "h2",
+"text": "5.1  Iterative convergence"
+},
+{
+"type": "p",
+"text": "Figure 5 shows the convergence of the most demanding case, the pair with the upstream turbine yawed by 25°. Within the first solver step of 500 iterations the initial residuals of velocity and turbulent kinetic energy drop by eight orders of magnitude and level off at 10⁻⁸–10⁻⁹. Each thrust update perturbs the solution, but the perturbation shrinks from step to step as the thrust converges: the relative change of the thrust between updates falls from 23 % (the initial guess for the waked turbine was deliberately poor) to 1.3 %, 0.1 % and finally 0.01 %, after which the iteration stops. All cases of phase B1 converged in four outer steps, i.e. 950 solver iterations. On mesh D/8 a single-turbine case took about 5.5 minutes and a pair about 6.5 minutes on one processor core."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_convergence.png",
+"caption": "Convergence of the pair at 25° yaw: solver residuals with the thrust updates marked (left) and convergence of the two thrusts and their relative change in the outer loop (right).",
+"width": 600,
+"short": "Convergence of the pair at 25° yaw: solver residuals with the thrust updates marked (left) and convergence of the two thrusts and their relative change in the outer loop (right)."
+},
+{
+"type": "h2",
+"text": "5.2  Ambient turbulence"
+},
+{
+"type": "p",
+"text": "Without a source term the ambient turbulence would decay between the inlet and the rotor (Section 3.4). Figure 6 shows the turbulence intensity at hub height along x: outside the wake (y = 3 D) it stays at the inflow value of 6.0 % over the whole domain, which confirms that the decay control works as intended. On the wake axis the turbulence rises to 7.7 % at x ≈ 6 D as the shear layers of the wake merge, and decays slowly afterwards. Figure 7 shows the added turbulence in the hub plane: two bands of high turbulence intensity, up to 13 %, follow the shear layers at the edges of the wake and merge after about five diameters. Behind the yawed rotor the band on the side towards which the wake is deflected is stronger, because the velocity difference across the shear layer is larger there."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_ambient_turbulence.png",
+"caption": "Turbulence intensity at hub height outside the wake and on the wake axis of the single unyawed rotor (mesh D/8).",
+"width": 430,
+"short": "Turbulence intensity at hub height outside the wake and on the wake axis of the single unyawed rotor (mesh D/8)."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_tke_planes.png",
+"caption": "Turbulence intensity in the hub plane behind the single rotor at 0° and 30° yaw.",
+"width": 600,
+"short": "Turbulence intensity in the hub plane behind the single rotor at 0° and 30° yaw."
+},
+{
+"type": "h2",
+"text": "5.3  Mesh study"
+},
+{
+"type": "p",
+"text": "The single unyawed turbine was computed on the three meshes of Table 2, each with its own calibrated C_T′ (Section 4.5). Figure 8 and Table 3 show the results. The centre-line velocity in the near wake depends on the resolution of the disk: on the coarse mesh the force is spread over a thicker region, and the centre-line velocity at x = 3 D is 0.536 U∞ on D/8 against 0.517 U∞ on D/16. From x ≈ 5 D on, the three solutions are almost identical. The quantity that matters for the power of a downstream turbine, the rotor-averaged velocity at 7 D, is 0.7405, 0.7419 and 0.7471 U∞ on the three meshes, a total change of 0.9 %. The lateral profiles at 3, 7 and 10 D lie on top of each other except at the very centre of the near wake."
+},
+{
+"type": "p",
+"text": "A formal estimate of the discretisation error with Richardson extrapolation [50] requires monotonic convergence. For the rotor-averaged velocity at 7 D the differences between successive meshes are +0.0014 and +0.0052; the convergence is monotonic but not in the asymptotic range, because the kernel width changes with the mesh (σ = h) and the disk representation therefore changes together with the discretisation. The spread of 0.8 % between the coarsest and the finest mesh is therefore used as the uncertainty estimate. For the power of the waked turbine, which scales with the cube of its inflow velocity, this corresponds to about 2.5 %."
+},
+{
+"type": "table",
+"rows": [
+[
+"Quantity",
+"D/8",
+"D/12",
+"D/16"
+],
+[
+"calibrated C_T′",
+"1.298",
+"1.335",
+"1.353"
+],
+[
+"disk velocity U_n / U∞ (free rotor)",
+"0.7742",
+"0.7634",
+"0.7582"
+],
+[
+"centre-line u / U∞ at 3 D",
+"0.5360",
+"0.5233",
+"0.5174"
+],
+[
+"centre-line u / U∞ at 5 D",
+"0.5909",
+"0.5882",
+"0.5879"
+],
+[
+"centre-line u / U∞ at 7 D",
+"0.6490",
+"0.6517",
+"0.6534"
+],
+[
+"centre-line u / U∞ at 10 D",
+"0.7089",
+"0.7127",
+"0.7144"
+],
+[
+"rotor-averaged u / U∞ at 5 D",
+"0.7030",
+"0.7034",
+"0.7095"
+],
+[
+"rotor-averaged u / U∞ at 7 D",
+"0.7405",
+"0.7419",
+"0.7471"
+],
+[
+"rotor-averaged u / U∞ at 10 D",
+"0.7775",
+"0.7799",
+"0.7832"
+]
+],
+"caption": "Mesh study for the single unyawed rotor.",
+"widths": [
+3900,
+1600,
+1600,
+1600
+]
+},
+{
+"type": "fig",
+"path": "../results/figures/mesh_study.png",
+"caption": "Mesh study: centre-line velocity of the single unyawed rotor (left) and lateral profiles at hub height at 3, 7 and 10 D, compared with FLORIS.",
+"width": 600,
+"short": "Mesh study: centre-line velocity of the single unyawed rotor (left) and lateral profiles at hub height at 3, 7 and 10 D, compared with FLORIS."
+},
+{
+"type": "p",
+"text": "The influence of the mesh on the main result of this work, the gain of total power by wake steering, was checked directly by computing the pair at 0° and 20° on mesh D/12. The gain at 20° is +4.51 % on D/8 and +4.26 % on D/12, and the power ratio of the waked to the free turbine at 0° is 0.397 against 0.403. The differences are small compared with the differences between the CFD and the engineering model, and the production runs therefore use mesh D/8."
+},
+{
+"type": "h2",
+"text": "5.4  Calibration of the ambient turbulence length scale"
+},
+{
+"type": "p",
+"text": "With the turbulence intensity fixed at 6 %, the ambient eddy viscosity and hence the wake recovery depend on the length scale ℓ ((11)). Four values between 0.05 D and 0.25 D were tested on mesh D/8 (Figure 9, Table 4). With ℓ = 0.25 D, a typical choice for turbulence length scales in engineering CFD, the wake recovers far too fast: the rotor-averaged velocity at 7 D is 0.869 U∞. Decreasing ℓ slows the recovery. The value ℓ = 0.07 D (17 m) gives 0.741 U∞ at 7 D, within 1 % of FLORIS (0.733 U∞), and was adopted for all further simulations. With it the ambient eddy viscosity is ν_t,∞ = 2.8 · 10⁻³ U∞D, or 5.5 m²/s in full scale."
+},
+{
+"type": "p",
+"text": "This calibration deserves a comment. Its purpose is not to make the CFD agree with FLORIS everywhere but to start the comparison of the yawed cases from the same unyawed wake, so that differences in the yaw behaviour can be attributed to the yaw physics rather than to a different wake recovery. The calibration fixes one number at one position; the shape of the centre-line recovery remains different (Figure 9). In particular, FLORIS predicts a much deeper near wake (u = 0.24 U∞ at 1 D) because the Gaussian model is not intended for the near wake, whereas the CFD shows the minimum velocity of about 0.53 U∞ at 2–3 D expected for a smeared actuator disk; FLORIS then recovers faster beyond 7 D. The single-wake recovery of the CFD is therefore not an independent result; the dependence on yaw is."
+},
+{
+"type": "table",
+"rows": [
+[
+"ℓ / D",
+"ℓ [m]",
+"centre u/U∞ at 7 D",
+"centre u/U∞ at 10 D",
+"rotor-avg u/U∞ at 7 D"
+],
+[
+"0.25",
+"61",
+"0.849",
+"0.884",
+"0.869"
+],
+[
+"0.10",
+"24",
+"0.723",
+"0.777",
+"0.784"
+],
+[
+"0.07",
+"17",
+"0.649",
+"0.709",
+"0.741"
+],
+[
+"0.05",
+"12",
+"0.581",
+"0.636",
+"0.697"
+],
+[
+"FLORIS",
+"–",
+"0.661",
+"0.778",
+"0.733"
+]
+],
+"caption": "Calibration of the ambient turbulence length scale (single unyawed rotor, mesh D/8)."
+},
+{
+"type": "fig",
+"path": "../results/figures/calibration_length_scale.png",
+"caption": "Centre-line velocity for four ambient length scales compared with FLORIS (left) and the calibration target, the rotor-averaged velocity at 7 D (right).",
+"width": 600,
+"short": "Centre-line velocity for four ambient length scales compared with FLORIS (left) and the calibration target, the rotor-averaged velocity at 7 D (right)."
+},
+{
+"type": "chapter",
+"text": "6  Results for uniform inflow (phase B1)"
+},
+{
+"type": "h2",
+"text": "6.1  Single yawed rotor: wake shape and deflection"
+},
+{
+"type": "p",
+"text": "Figure 10 shows the hub-height velocity behind the single rotor for yaw angles of 0°, 10°, 20° and 30° together with the wake centre lines of both models. The wake of the yawed rotor is deflected to the side opposite to the lateral component of the rotor normal, as expected from the direction of the side force on the flow. The deficit becomes weaker with increasing yaw because the yawed rotor extracts less momentum. The deflection grows quickly over the first diameters and continues to grow more slowly further downstream."
+},
+{
+"type": "fig",
+"path": "../results/figures/single_yaw_planes.png",
+"caption": "Hub-height velocity behind the single rotor at 0°, 10°, 20° and 30° yaw with the wake centre lines of OpenFOAM (black) and FLORIS (white, dashed).",
+"width": 520,
+"short": "Hub-height velocity behind the single rotor at 0°, 10°, 20° and 30° yaw with the wake centre lines of OpenFOAM (black) and FLORIS (white, dashed)."
+},
+{
+"type": "p",
+"text": "The deflection is compared quantitatively in Figure 11 and Table 5. At 7 D the CFD wake is deflected by 0.18 D, 0.33 D and 0.43 D for 10°, 20° and 30°, against 0.32, 0.52 and 0.59 D in FLORIS, i.e. by 55–73 % of the FLORIS values. The relative difference is largest at small yaw angles and decreases at 30°. The rate of deflection far downstream is similar in both models; the difference originates mainly in the first four diameters, where FLORIS assumes an initial skew angle from the near-wake model of Bastankhah and Porté-Agel and the GCH model adds the transverse velocities of the shed vortices [13, 14]."
+},
+{
+"type": "table",
+"rows": [
+[
+"Yaw",
+"OpenFOAM y_c(7 D)",
+"FLORIS y_c(7 D)",
+"Ratio"
+],
+[
+"10°",
+"0.178 D",
+"0.324 D",
+"0.55"
+],
+[
+"20°",
+"0.330 D",
+"0.520 D",
+"0.63"
+],
+[
+"30°",
+"0.432 D",
+"0.589 D",
+"0.73"
+]
+],
+"caption": "Lateral wake deflection at 7 D (magnitude of the deficit-weighted wake centre)."
+},
+{
+"type": "fig",
+"path": "../results/figures/deflection.png",
+"caption": "Lateral wake deflection versus downstream distance for 10°, 20° and 30° yaw.",
+"width": 470,
+"short": "Lateral wake deflection versus downstream distance for 10°, 20° and 30° yaw."
+},
+{
+"type": "p",
+"text": "Figure 12 compares lateral profiles at 3, 5, 7 and 10 D. For the unyawed rotor the two models agree closely from 5 D onwards, which is a consequence of the calibration; at 3 D FLORIS has a deeper and narrower deficit. For the yawed rotors the CFD profiles are shifted less, and they become skewed: the flank towards the deflection side is steeper, the opposite flank flatter. The Gaussian profiles of FLORIS remain symmetric by construction."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_profiles_yaw.png",
+"caption": "Lateral profiles of the streamwise velocity at hub height behind the single rotor at 3, 5, 7 and 10 D for 0°, 10°, 20° and 30° yaw: OpenFOAM (solid) and FLORIS (dashed).",
+"width": 600,
+"short": "Lateral profiles of the streamwise velocity at hub height behind the single rotor at 3, 5, 7 and 10 D for 0°, 10°, 20° and 30° yaw: OpenFOAM (solid) and FLORIS (dashed)."
+},
+{
+"type": "p",
+"text": "The cross-sections in Figure 13 show the three-dimensional wake. Behind the unyawed rotor the wake is circular and spreads axisymmetrically. Behind the rotor yawed by 30° the deficit is displaced laterally and becomes flattened on the side facing the deflection, with a slight kidney shape that is however much weaker than in LES of yawed rotors in a boundary layer [13, 30]. The in-plane velocities (see the animation in Figure 14) show a lateral flow across the whole wake region, driven by the side force, and a weak counter-rotating motion at the top and bottom edges. In steady RANS with a smeared disk and the eddy viscosity of the SST model, the shed vortices are diffused quickly, which explains both the weak curling and part of the smaller deflection."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_cross_sections.png",
+"caption": "Cross-sections of the streamwise velocity at 2, 5, 8 and 11 D behind the single rotor at 0° (top) and 30° yaw (bottom), mirrored at the hub-height symmetry plane, looking downstream. The dashed circle marks the rotor projection.",
+"width": 600,
+"short": "Cross-sections of the streamwise velocity at 2, 5, 8 and 11 D behind the single rotor at 0° (top) and 30° yaw (bottom), mirrored at the hub-height symmetry plane, looking downstream"
+},
+{
+"type": "fig",
+"path": "../results/animations/wake_cross_sections.gif",
+"caption": "Flight down the wake: cross-sections of the unyawed and the 30° yawed wake with the in-plane velocity vectors, from the rotor to 14 D (computed planes only). [Animation: plays in Word for Microsoft 365 and in the online repository; other viewers show the first frame.]",
+"width": 560,
+"short": "Flight down the wake: cross-sections of the unyawed and the 30° yawed wake with the in-plane velocity vectors, from the rotor to 14 D (computed planes only)"
+},
+{
+"type": "h2",
+"text": "6.2  Single yawed rotor: thrust and power"
+},
+{
+"type": "p",
+"text": "Table 6 lists the computed disk velocity, thrust coefficient and power of the single rotor. With the disk-velocity formulation, the thrust and power follow from the normal velocity at the disk and are results of the simulation. The thrust coefficient referred to the free-stream velocity falls from 0.778 at 0° to 0.639 at 30°, i.e. by a factor of 0.82, which equals the square of the ratio of the normal disk velocities (0.907² = 0.82) and is clearly less than the factor cos²30° = 0.75 of the simplest momentum argument. The power ratio P(γ)/P(0) is 0.972, 0.889 and 0.745 for 10°, 20° and 30°. Expressed as cos^p(γ), this corresponds to effective exponents of p = 1.83, 1.89 and 2.05 (Figure 15), compared with p = 1.88 in the FLORIS turbine definition and p = 3 from the simplest momentum argument. The exponent is not an input of the CFD model; it results from the reduction of the normal velocity at the yawed disk, U_n/U_n(0) = 0.991, 0.962 and 0.907. This independent agreement with the value derived for the IEA 15 MW turbine from blade-element calculations is one of the main verification results of this work."
+},
+{
+"type": "table",
+"rows": [
+[
+"Yaw",
+"U_n / U∞",
+"C_T (ref. U∞)",
+"P / P(0)",
+"P [MW]",
+"cos^1.88 γ"
+],
+[
+"0°",
+"0.7742",
+"0.778",
+"1.000",
+"6.39",
+"1.000"
+],
+[
+"10°",
+"0.7670",
+"0.764",
+"0.972",
+"6.21",
+"0.972"
+],
+[
+"20°",
+"0.7444",
+"0.719",
+"0.889",
+"5.68",
+"0.890"
+],
+[
+"30°",
+"0.7019",
+"0.639",
+"0.745",
+"4.76",
+"0.763"
+]
+],
+"caption": "Single rotor in yaw: disk velocity, thrust coefficient and power (mesh D/8)."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_power_loss.png",
+"caption": "Power of the single yawed rotor relative to the unyawed rotor, compared with cos^p(γ) for p = 1.88 (FLORIS), 2 and 3.",
+"width": 430,
+"short": "Power of the single yawed rotor relative to the unyawed rotor, compared with cos^p(γ) for p = 1.88 (FLORIS), 2 and 3."
+},
+{
+"type": "h2",
+"text": "6.3  Two turbines: power and wake steering gain"
+},
+{
+"type": "p",
+"text": "For the unyawed pair 7 D apart, the downstream turbine produces 2.54 MW against 6.39 MW for the free upstream turbine, a ratio of 0.397. FLORIS gives 2.42 MW, a ratio of 0.378. The wake loss of the pair is thus 30 % of the power of two free turbines in the CFD and 31 % in FLORIS, a considerable loss that motivates wake steering. The power of the upstream turbine is not affected by the downstream one (its disk velocity is the same as for the single rotor to four digits), so that upstream blockage effects are negligible at 7 D spacing."
+},
+{
+"type": "p",
+"text": "Table 7 and Figure 16 show the powers as the upstream turbine is yawed. The upstream turbine loses power with the same law as the single rotor, and the curves of both models practically coincide, since both follow an effective exponent of about 1.9. The downstream turbine gains steadily as the wake moves away from its rotor: from 2.54 MW at 0° to 4.59 MW at 30° in the CFD and from 2.42 to 4.41 MW in FLORIS. The CFD gain of the downstream turbine is smaller at 10° and similar at 20–30°."
+},
+{
+"type": "table",
+"rows": [
+[
+"Yaw",
+"P1 OF",
+"P2 OF",
+"Total OF",
+"Gain OF",
+"P1 FLORIS",
+"P2 FLORIS",
+"Total FLORIS",
+"Gain FLORIS"
+],
+[
+"0°",
+"6.39",
+"2.54",
+"8.92",
+"+0.0 %",
+"6.39",
+"2.42",
+"8.80",
+"+0.0 %"
+],
+[
+"10°",
+"6.21",
+"2.84",
+"9.05",
+"+1.5 %",
+"6.21",
+"2.82",
+"9.02",
+"+2.5 %"
+],
+[
+"20°",
+"5.68",
+"3.65",
+"9.33",
+"+4.5 %",
+"5.67",
+"3.64",
+"9.31",
+"+5.7 %"
+],
+[
+"25°",
+"5.25",
+"4.14",
+"9.39",
+"+5.2 %",
+"5.29",
+"4.04",
+"9.33",
+"+6.0 %"
+],
+[
+"30°",
+"4.76",
+"4.59",
+"9.35",
+"+4.7 %",
+"4.85",
+"4.41",
+"9.26",
+"+5.2 %"
+]
+],
+"caption": "Power of the turbine pair (MW) and change of total power versus the yaw angle of the upstream turbine; OF = OpenFOAM (mesh D/8); FLORIS at 25° interpolated between 24° and 26°.",
+"widths": [
+700,
+960,
+960,
+1060,
+1060,
+1060,
+1060,
+1100,
+1110
+]
+},
+{
+"type": "fig",
+"path": "../results/figures/pair_power.png",
+"caption": "Power of both turbines (left) and change of the total power (right) versus the yaw angle of the upstream turbine.",
+"width": 600,
+"short": "Power of both turbines (left) and change of the total power (right) versus the yaw angle of the upstream turbine."
+},
+{
+"type": "p",
+"text": "The total power reaches its maximum at 25° in the CFD, with a gain of +5.2 %, and at 24° in FLORIS, with +6.1 %. The optimum yaw angles agree within the resolution of the CFD sweep (5° steps around the optimum). The difference in gain, 0.9 percentage points at the optimum, is largest at small yaw angles: at 10° the CFD gives +1.5 % against +2.5 %. This is consistent with the smaller deflection of the CFD wake, which at small yaw angles moves only a small part of the deficit out of the downstream rotor. The optimum of the total power is flat: between 20° and 30° the CFD gain varies only between +4.5 % and +5.2 %, which is good news for practical control, where the wind direction is never known exactly."
+},
+{
+"type": "p",
+"text": "Figure 17 shows the hub-height flow for the unyawed pair and at the optimum. At 25° the deflected wake of the upstream turbine overlaps only the inner half of the downstream rotor. The hub-height inflow profiles of the downstream turbine (Figure 18) show how the deficit moves out of the rotor with increasing yaw. The animation in Figure 19 shows the whole sequence."
+},
+{
+"type": "fig",
+"path": "../results/figures/pair_planes.png",
+"caption": "Hub-height velocity for the unyawed pair (top) and at the optimum yaw angle (bottom), with the computed powers.",
+"width": 560,
+"short": "Hub-height velocity for the unyawed pair (top) and at the optimum yaw angle (bottom), with the computed powers."
+},
+{
+"type": "fig",
+"path": "../results/figures/report_pair_inflow.png",
+"caption": "Hub-height velocity profile 0.25 D upstream of the downstream turbine for the five yaw angles of the upstream turbine.",
+"width": 430,
+"short": "Hub-height velocity profile 0.25 D upstream of the downstream turbine for the five yaw angles of the upstream turbine."
+},
+{
+"type": "fig",
+"path": "../results/animations/yaw_sweep.gif",
+"caption": "Wake of the turbine pair while the upstream turbine is yawed from 0° to 30°, with the change of total power. Frames between the computed angles are linear blends of the neighbouring solutions. [Animation: plays in Word for Microsoft 365 and in the online repository; other viewers show the first frame.]",
+"width": 600,
+"short": "Wake of the turbine pair while the upstream turbine is yawed from 0° to 30°, with the change of total power"
+},
+{
+"type": "chapter",
+"text": "7  Results for atmospheric boundary-layer inflow (phase B2)"
+},
+{
+"type": "p",
+"text": "Phase B1 used uniform inflow, which isolates the yaw physics but is far from the conditions of a real wind farm. Phase B2 repeats the single-rotor and pair simulations with the wind profile of a neutral atmospheric surface layer over rough ground, keeping the hub-height wind speed (8 m/s), the hub-height turbulence intensity (6 %), the actuator-disk model, the turbulence model and the mesh resolution unchanged. The differences between the two phases therefore show the effect of the inflow model."
+},
+{
+"type": "h2",
+"text": "7.1  Inflow profiles and boundary conditions"
+},
+{
+"type": "p",
+"text": "The inflow follows the horizontally homogeneous surface layer of Richards and Hoxey [41], which was extended to k-ω models by Richards and Norris [43] and applied to the SST model by Hu et al. [44]:"
+},
+{
+"type": "eq",
+"text": "U(z) = (u*/κ) ln((z + z₀)/z₀),   k = u*²/√C_μ,   ω(z) = u*/(√C_μ κ (z + z₀))"
+},
+{
+"type": "p",
+"text": "With U(z_h) = U_hub and the turbulence intensity TI = √(2k/3)/U at hub height, the two conditions U(z_h) = 1 and TI(z_h) = 0.06 determine the friction velocity and the roughness length: u* = 0.0402 U_hub (0.32 m/s) and z₀ = 2.33e-05 D = 5.7 mm, a value typical of a rough sea surface. The equivalent power-law exponent between half and one-and-a-half hub heights is α = 0.100, which is used for the FLORIS comparison. Over the rotor the wind speed increases from 0.84 U_hub at the lowest blade tip to 1.06 U_hub at the highest, and the turbulence intensity decreases from 7.2 % to 5.7 %."
+},
+{
+"type": "p",
+"text": "The domain now extends from the ground (z = 0) to z = 4 D, without symmetry plane, with the hub at z_h = 0.619 D (150 m) and the lowest blade tip 0.12 D (30 m) above the ground. The uniform core reaches up to z = 1.5 D; on mesh D/8 the full domain has 156,816 cells. The inlet profiles of (15) are prescribed cell face by cell face. The ground is a rough wall with the atmospheric wall function (nutkAtmRoughWallFunction with z₀) and standard wall functions for k and ω; the top boundary keeps the inflow values of velocity, k and ω; the sides are slip walls. The decay control of phase B1 is switched off, because in the surface layer the turbulence is produced by the shear of the wind profile itself. The ambient eddy viscosity at hub height is now determined by the surface-layer theory, ν_t = κ u* z_h = 0.0102 U_hub D, which is 3.6 times the value calibrated in phase B1 (0.0028). This difference turns out to be important (Section 7.5)."
+},
+{
+"type": "p",
+"text": "An empty domain without turbines was computed first to check that the profiles are maintained, a known difficulty of ABL simulations with RANS [42, 45]. Figure 20 and Table 8 show that the hub-height velocity changes by less than 0.1 % and the turbulence intensity by less than 0.03 percentage points over the 25 D length of the domain; the whole profiles at 7 D and 15 D lie on the inlet profile except for a small region within 0.2 D of the ground, where the first cell (15 m high) is affected by the wall function. The flow is therefore horizontally homogeneous to a very good approximation, and all changes found in the following are caused by the turbines."
+},
+{
+"type": "fig",
+"path": "../results/figures/b2_inflow.png",
+"caption": "Empty-domain test of the ABL inflow: velocity and turbulence intensity profiles at four streamwise positions compared with the prescribed log-law profile; the rotor height range is shaded.",
+"width": 600,
+"short": "Empty-domain test of the ABL inflow: velocity and turbulence intensity profiles at four streamwise positions compared with the prescribed log-law profile; the rotor height range is shaded."
+},
+{
+"type": "table",
+"rows": [
+[
+"Position",
+"U(z_h) / U_hub",
+"TI(z_h) [%]"
+],
+[
+"x = -4.5 D",
+"0.9995",
+"6.01"
+],
+[
+"x = 0 D",
+"0.9996",
+"6.02"
+],
+[
+"x = 7 D",
+"0.9999",
+"6.02"
+],
+[
+"x = 15 D",
+"1.0001",
+"6.00"
+]
+],
+"caption": "Hub-height velocity and turbulence intensity in the empty domain.",
+"widths": [
+3000,
+3000,
+3000
+]
+},
+{
+"type": "p",
+"text": "The calibration of C_T′ was repeated in the ABL: with the thrust prescribed from the rotor-averaged undisturbed velocity (0.990 U_hub) and C_T = 0.778, the disk velocity is 0.766 U_hub and C_T′ = 1.300, almost the same as in phase B1 on the same mesh (1.298). The sheared inflow therefore does not change the disk model."
+},
+{
+"type": "h2",
+"text": "7.2  Single rotor in the boundary layer"
+},
+{
+"type": "p",
+"text": "Figure 21 shows the hub-height velocity behind the single rotor in the boundary layer with the wake centre lines of both phases, and Figure 22 the vertical plane through the unyawed rotor. The wake is now bounded below by the ground: its lower part, which starts only 30 m above the surface, merges with the slow flow near the ground and recovers more slowly than the upper part, which is exposed to the faster flow above. At hub height the centre-line velocity of the unyawed rotor is 0.645 U_hub at 7 D and 0.717 U_hub at 10 D, very close to phase B1 (0.649 and 0.709). The rotor-averaged velocity at 7 D, normalised by the undisturbed rotor-averaged velocity, is 0.717, against 0.741 in phase B1: averaged over the rotor, the wake in the boundary layer is somewhat deeper."
+},
+{
+"type": "fig",
+"path": "../results/figures/b2_single_planes.png",
+"caption": "ABL inflow: hub-height velocity behind the single rotor at 0°, 10°, 20° and 30° yaw, with the wake centre lines of phase B2 (black) and phase B1 (white, dashed).",
+"width": 520,
+"short": "ABL inflow: hub-height velocity behind the single rotor at 0°, 10°, 20° and 30° yaw, with the wake centre lines of phase B2 (black) and phase B1 (white, dashed)."
+},
+{
+"type": "fig",
+"path": "../results/figures/b2_vertical_plane.png",
+"caption": "ABL inflow: velocity in the vertical plane through the axis of the unyawed rotor.",
+"width": 600,
+"short": "ABL inflow: velocity in the vertical plane through the axis of the unyawed rotor."
+},
+{
+"type": "p",
+"text": "The power of the yawed rotor is almost unchanged by the boundary layer (Table 9): P(γ)/P(0) = 0.973, 0.892 and 0.753 for 10°, 20° and 30°, corresponding to exponents p = 1.80, 1.84 and 1.98, slightly below the values of phase B1. The loss of power by yaw is a property of the rotor and its induction and does not depend on the inflow profile, as assumed by the engineering model."
+},
+{
+"type": "table",
+"rows": [
+[
+"Yaw",
+"U_n / U_hub",
+"C_T (ref. rotor-avg.)",
+"P / P(0)",
+"p (cos^p)",
+"P / P(0), B1"
+],
+[
+"0°",
+"0.7660",
+"0.778",
+"1.000",
+"–",
+"1.000"
+],
+[
+"10°",
+"0.7591",
+"0.764",
+"0.973",
+"1.80",
+"0.972"
+],
+[
+"20°",
+"0.7374",
+"0.721",
+"0.892",
+"1.84",
+"0.889"
+],
+[
+"30°",
+"0.6968",
+"0.644",
+"0.753",
+"1.98",
+"0.745"
+]
+],
+"caption": "Single rotor in yaw with ABL inflow (mesh D/8)."
+},
+{
+"type": "p",
+"text": "The wake deflection, by contrast, is clearly smaller in the boundary layer (Figure 23, Table 10). At 7 D the hub-height wake centre is displaced by 0.13, 0.23 and 0.31 D for 10°, 20° and 30°, which is about 70 % of the uniform-inflow values and 40–55 % of FLORIS. The cross-sections in Figure 24 show why the hub-height centre is not the whole story. The yawed wake becomes tilted: its upper part is displaced to the side opposite to the rotor normal as in phase B1, while its lower part, close to the ground, is hardly displaced and even shifts slightly the other way. The wake thus takes an inclined, crescent-like shape in the cross-section. Asymmetric yawed wakes in sheared inflow have been reported in wind tunnel experiments [13, 33] and large-eddy simulations [32]; in the present RANS solution the effect is caused by the different lateral transport in the fast upper and the slow lower part of the wake and by the ground, which suppresses the lateral motion near the surface. The animation in Figure 25 follows the cross-section down the wake."
+},
+{
+"type": "table",
+"rows": [
+[
+"Yaw",
+"B2 (ABL)",
+"B1 (uniform)",
+"FLORIS",
+"B2 / B1",
+"B2 / FLORIS"
+],
+[
+"10°",
+"0.125 D",
+"0.178 D",
+"0.324 D",
+"0.70",
+"0.39"
+],
+[
+"20°",
+"0.233 D",
+"0.330 D",
+"0.520 D",
+"0.71",
+"0.45"
+],
+[
+"30°",
+"0.311 D",
+"0.432 D",
+"0.589 D",
+"0.72",
+"0.53"
+]
+],
+"caption": "Hub-height wake deflection at 7 D in both phases and in FLORIS."
+},
+{
+"type": "fig",
+"path": "../results/figures/b2_deflection.png",
+"caption": "Hub-height wake deflection versus downstream distance: phase B2 (solid), phase B1 (dashed) and FLORIS (dotted).",
+"width": 470,
+"short": "Hub-height wake deflection versus downstream distance: phase B2 (solid), phase B1 (dashed) and FLORIS (dotted)."
+},
+{
+"type": "fig",
+"path": "../results/figures/b2_cross_sections.png",
+"caption": "ABL inflow: velocity deficit relative to the undisturbed boundary layer in cross-sections at 2, 5, 8 and 11 D behind the rotor at 0° (top) and 30° yaw (bottom), looking downstream; the dashed circle marks the rotor.",
+"width": 600,
+"short": "ABL inflow: velocity deficit relative to the undisturbed boundary layer in cross-sections at 2, 5, 8 and 11 D behind the rotor at 0° (top) and 30° yaw (bottom), looking downstream; the dashed circle marks the rotor."
+},
+{
+"type": "fig",
+"path": "../results/animations/wake_cross_sections_abl.gif",
+"caption": "ABL inflow: flight down the wake of the unyawed and the 30° yawed rotor, velocity deficit and in-plane velocity (computed planes only). [Animation: plays in Word for Microsoft 365 and in the online repository; other viewers show the first frame.]",
+"width": 560,
+"short": "ABL inflow: flight down the wake of the unyawed and the 30° yawed rotor, velocity deficit and in-plane velocity (computed planes only)"
+},
+{
+"type": "h2",
+"text": "7.3  Turbine pair in the boundary layer"
+},
+{
+"type": "p",
+"text": "For the unyawed pair the downstream turbine produces 0.347 times the power of the free turbine, less than in phase B1 (0.397) and in FLORIS with shear (0.377). The powers are again scaled with the FLORIS power of the free turbine, now 6.31 MW with the sheared inflow (the rotor-averaged cube of the velocity is smaller than with uniform inflow)."
+},
+{
+"type": "table",
+"rows": [
+[
+"Yaw",
+"P1 B2",
+"P2 B2",
+"Total B2",
+"Gain B2",
+"Gain B1",
+"Gain FLORIS (shear)"
+],
+[
+"0°",
+"6.31",
+"2.19",
+"8.49",
+"+0.00 %",
+"+0.00 %",
+"+0.00 %"
+],
+[
+"10°",
+"6.13",
+"2.38",
+"8.51",
+"+0.25 %",
+"+1.46 %",
+"+2.63 %"
+],
+[
+"20°",
+"5.63",
+"2.91",
+"8.54",
+"+0.55 %",
+"+4.51 %",
+"+5.89 %"
+],
+[
+"25°",
+"5.22",
+"3.27",
+"8.50",
+"+0.09 %",
+"+5.20 %",
+"+6.17 %"
+],
+[
+"30°",
+"4.75",
+"3.67",
+"8.41",
+"-0.93 %",
+"+4.73 %",
+"+5.31 %"
+]
+],
+"caption": "Power of the turbine pair with ABL inflow (MW) and the change of total power in both phases and in FLORIS with power-law shear.",
+"widths": [
+800,
+1250,
+1250,
+1300,
+1300,
+1300,
+1870
+]
+},
+{
+"type": "p",
+"text": "The result of the yaw sweep differs markedly from phase B1 (Table 11, Figure 26). The upstream turbine loses power as before, but the downstream turbine gains much less, because the wake moves out of its rotor more slowly and its lower part stays in front of the rotor. The total power increases only slightly, with a maximum of +0.55 % at 20°, and decreases below the unyawed value at 30° (-0.93 %). FLORIS with the equivalent shear predicts almost the same gain as without shear, +6.2 % at 24°, because in the engineering model the shear changes the inflow of both turbines in the same way but neither the deflection nor the wake shape."
+},
+{
+"type": "p",
+"text": "On mesh D/12 the gain at 20° is +0.73 % against +0.55 % on D/8, which confirms that the small gain is not a resolution effect."
+},
+{
+"type": "fig",
+"path": "../results/figures/b2_pair_power.png",
+"caption": "Power of the downstream turbine relative to the free turbine (left) and change of total power (right) versus the yaw angle of the upstream turbine, for both phases and FLORIS with and without shear.",
+"width": 600,
+"short": "Power of the downstream turbine relative to the free turbine (left) and change of total power (right) versus the yaw angle of the upstream turbine, for both phases and FLORIS with and without shear."
+},
+{
+"type": "fig",
+"path": "../results/figures/b2_pair_planes.png",
+"caption": "ABL inflow: hub-height velocity for the unyawed pair (top) and at the yaw angle of maximum total power (bottom).",
+"width": 560,
+"short": "ABL inflow: hub-height velocity for the unyawed pair (top) and at the yaw angle of maximum total power (bottom)."
+},
+{
+"type": "h2",
+"text": "7.4  Comparison of the two phases"
+},
+{
+"type": "p",
+"text": "Table 12 collects the key numbers of both phases and of the engineering model. Three groups of results can be distinguished. First, the quantities that depend on the rotor alone, the thrust and power of the yawed rotor, agree between both phases and with FLORIS. Second, the unyawed wake loss of the pair is similar in all four columns, with differences of a few percentage points that reflect the different wake recovery. Third, the quantities that depend on the deflection, and therefore on the transport of the lateral momentum by the wake, differ strongly: the deflection at 7 D decreases from FLORIS to phase B1 to phase B2, and with it the gain of wake steering."
+},
+{
+"type": "table",
+"rows": [
+[
+"Quantity",
+"FLORIS (no shear)",
+"FLORIS (shear)",
+"OpenFOAM B1",
+"OpenFOAM B2"
+],
+[
+"P(20°)/P(0), single rotor",
+"0.890",
+"0.890",
+"0.889",
+"0.892"
+],
+[
+"P2/P1 at 0°",
+"0.378",
+"0.377",
+"0.397",
+"0.347"
+],
+[
+"deflection at 7 D, 20°",
+"0.52 D",
+"–",
+"0.33 D",
+"0.23 D"
+],
+[
+"best yaw angle",
+"24°",
+"24°",
+"25°",
+"20°"
+],
+[
+"maximum gain",
+"+6.1 %",
+"+6.2 %",
+"+5.2 %",
+"+0.5 %"
+]
+],
+"caption": "Key results of both phases and of the engineering model.",
+"widths": [
+2800,
+1550,
+1550,
+1550,
+1620
+]
+},
+{
+"type": "h2",
+"text": "7.5  Why is the steering gain so much smaller in the boundary layer?"
+},
+{
+"type": "p",
+"text": "Two mechanisms change between the phases: the inflow becomes sheared and bounded by the ground, and the ambient eddy viscosity at hub height increases by a factor of 3.6, from the calibrated value of phase B1 to the surface-layer value κu*z_h. A higher eddy viscosity diffuses the lateral momentum that the side force of the yawed rotor imparts to the wake, and the shed streamwise vorticity, more quickly, which reduces the deflection; it also widens the wake."
+},
+{
+"type": "p",
+"text": "To separate the two mechanisms, the uniform-inflow cases of phase B1 were recomputed with the ambient length scale ℓ = 0.25 D, for which the ambient eddy viscosity (0.0101 U∞D) is practically equal to the ABL value at hub height, each with its own calibrated C_T′: the pair at 0° and 20° and the single rotor at 20°. The single-rotor wake is then deflected by 0.20 D at 7 D, against 0.33 D with ℓ = 0.07 D and 0.23 D in the boundary layer, while the power loss of the yawed rotor is unchanged (P(20°)/P(0) = 0.881). The deflection is therefore controlled mainly by the ambient eddy viscosity at hub height, which diffuses the lateral momentum of the wake: with the same eddy viscosity, uniform inflow and boundary layer give similar deflections."
+},
+{
+"type": "p",
+"text": "The wake recovery, however, behaves differently. With ℓ = 0.25 D in uniform inflow the wake recovers so fast that the waked turbine already produces 0.69 of the free turbine's power at 0°; there is little deficit left to steer, and yawing by 20° reduces the total power by 4.3 %. In the boundary layer the waked turbine produces only 0.35 of the free power, a deep wake similar to phase B1, although the eddy viscosity at hub height is the same as in the ℓ = 0.25 D case. In the surface layer the eddy viscosity decreases towards the ground in proportion to the height, and the ground blocks the entrainment from below, so that the lower half of the wake recovers slowly. The boundary layer thus combines a deep, slowly recovering wake, which makes wake steering worthwhile, with a high eddy viscosity at hub height, which reduces the deflection that is needed to exploit it. Neither effect can be reproduced in uniform inflow by the choice of a single length scale."
+},
+{
+"type": "table",
+"rows": [
+[
+"Case",
+"ν_t,∞ at hub [U∞D]",
+"deflection 7 D, 20°",
+"P2/P1 at 0°",
+"gain at 20°"
+],
+[
+"B1, uniform, ℓ = 0.07 D",
+"0.0028",
+"0.33 D",
+"0.397",
+"+4.51 %"
+],
+[
+"uniform, ℓ = 0.25 D",
+"0.0101",
+"0.20 D",
+"0.685",
+"-4.31 %"
+],
+[
+"B2, boundary layer",
+"0.0102",
+"0.23 D",
+"0.347",
+"+0.55 %"
+]
+],
+"caption": "Sensitivity of deflection, wake loss and steering gain to the ambient eddy viscosity and the inflow.",
+"widths": [
+2700,
+1700,
+1700,
+1400,
+1570
+]
+},
+{
+"type": "p",
+"text": "This sensitivity is the central finding of phase B2. In RANS, the eddy viscosity of the ambient flow is not a free parameter in a surface layer: it follows from the log law that is needed to keep the profiles horizontally homogeneous. With the standard k-ω SST model it is large enough to damp the yaw-induced lateral flow and the shed vortices strongly, which LES and experiments show to persist for many diameters [13, 14, 30]. The small gain of phase B2 should therefore not be read as a prediction that wake steering does not work in the atmospheric boundary layer, but as a demonstration that a standard isotropic eddy-viscosity model cannot represent the transport mechanisms on which wake steering relies, and that RANS predictions of wake steering are highly sensitive to the ambient turbulence model."
+},
+{
+"type": "chapter",
+"text": "8  Discussion"
+},
+{
+"type": "h2",
+"text": "8.1  What the RANS model reproduces"
+},
+{
+"type": "p",
+"text": "Several results of this work are robust and independent of the calibration. The power loss of a yawed rotor computed from the disk-averaged normal velocity follows cos^p(γ) with p ≈ 1.8–2.0 in both phases, in agreement with the exponent of 1.88 that FLORIS uses for the IEA 15 MW turbine and with the range reported in the literature. This is a non-trivial result: the simplest momentum argument gives p = 3, and the reduction to p ≈ 2 results from the computed increase of the induction through the yawed disk. The thrust of a turbine in a wake is likewise a result, because the C_T′ formulation uses the local disk velocity; the power ratio of the waked to the free turbine at 7 D (0.40 in B1, 0.35 in B2) lies on either side of the engineering value of 0.38. The method itself is verified: thrust iteration converged to 10⁻⁴, mesh independence within 0.8 % for the rotor-averaged wake velocity and within 0.3 percentage points for the steering gain, horizontally homogeneous ABL profiles, and a disk representation that is independent of the yaw angle."
+},
+{
+"type": "h2",
+"text": "8.2  Wake deflection"
+},
+{
+"type": "p",
+"text": "The main difference to the engineering model is the wake deflection: 55–75 % of FLORIS in uniform inflow and 40–55 % in the boundary layer. Several causes contribute:"
+},
+{
+"type": "bullets",
+"items": [
+"Turbulence model: the isotropic eddy viscosity of two-equation models over-predicts the mixing in the wake shear layer [16] and diffuses the streamwise vortices that a yawed rotor sheds [30, 31]. These vortices advect the wake laterally and are responsible for a large part of the deflection and for the curled shape in LES; in the RANS solutions the counter-rotating motion is weak and the curling is barely visible.",
+"Rotor model: the actuator disk without rotation and with a force kernel spread over about three cells in the axial direction produces a smoother shear layer and weaker shed vorticity than an actuator line. The near-wake deflection of the CFD is already smaller than in FLORIS in the first diameters.",
+"Engineering model: the GCH model includes an initial skew angle from near-wake theory and the transverse velocities of the curled-wake model, both calibrated on LES of rotating rotors [13, 14]. These are physically sound, but they are themselves models with an uncertainty of their own, as the spread of the near-wake estimates in Section 3.2 illustrates.",
+"Definition of the deflection: the deficit-weighted centre at hub height is a convenient single number, but for a tilted or curled wake the hub-height centre differs from the centre of the deficit over the rotor area, as the ABL cross-sections show."
+]
+},
+{
+"type": "p",
+"text": "Without LES or measurements for exactly this configuration, it cannot be decided from this study alone how much of the difference is due to each side. The literature on yawed wakes indicates that LES deflections are well represented by models of the FLORIS type [14, 32], which suggests that the RANS model under-predicts the deflection."
+},
+{
+"type": "h2",
+"text": "8.3  Implications for wake steering and for its modelling"
+},
+{
+"type": "p",
+"text": "For a controller designer, the results give three messages. First, the optimum yaw angle in uniform inflow is about the same in CFD and FLORIS (25° against 24°), and the optimum is flat, so that set points are robust against moderate model errors. Second, the magnitude of the gain depends on the wake model: in the most favourable comparison the RANS gain is 15 % lower than the FLORIS gain at the optimum and 40 % lower at 10°; with the standard ABL treatment it nearly vanishes. Third, the field campaigns reviewed in Section 2.4 found gains that were sometimes in line with model predictions [9] and sometimes inconsistent [11]; the strong sensitivity of the deflection to the turbulence model and inflow found here is one possible reason why model-based predictions and field results can disagree."
+},
+{
+"type": "p",
+"text": "For CFD-based studies of wake steering, the results argue for (i) calibrating or modifying the turbulence model for wake flows, for example with the k-ε-fP limiter [39] or by limiting the eddy viscosity in the wake, (ii) checking the result against LES for at least one case, (iii) reporting the ambient eddy viscosity together with the turbulence intensity, since the latter alone does not define the RANS inflow, and (iv) representing yawed disks with a smooth kernel, since a stair-stepped disk changes its effective size with the yaw angle."
+},
+{
+"type": "h2",
+"text": "8.4  Limitations"
+},
+{
+"type": "bullets",
+"items": [
+"Steady RANS with an isotropic eddy-viscosity model; no LES or measurement data for this configuration.",
+"Actuator disk without rotation, tower and nacelle; wake rotation and its interaction with yaw (the sign dependence of the deflection on the yaw direction) are not represented.",
+"One wind speed (8 m/s, below rated), one turbulence intensity and one spacing (7 D); a single row of two turbines, so that secondary steering of further turbines is not covered.",
+"Neutral stratification and no wind veer in phase B2; the Coriolis force and stable or unstable conditions, under which wake steering is most valuable, are not included.",
+"Power from the cube of the disk velocity with a constant C_P′, which corresponds to constant tip-speed ratio and pitch; the controller of the real turbine is not modelled.",
+"The Fluent set-up was generated but not run."
+]
+},
+{
+"type": "chapter",
+"text": "9  Conclusions and outlook"
+},
+{
+"type": "p",
+"text": "A transparent RANS workflow for the wake steering of the IEA 15 MW reference turbine was developed in OpenFOAM and compared with the FLORIS engineering model for a single yawed rotor and a pair of turbines seven diameters apart, first with uniform inflow (phase B1) and then with the inflow of a neutral atmospheric boundary layer (phase B2). The main conclusions are:"
+},
+{
+"type": "numbered",
+"items": [
+"An actuator disk with a disk-velocity based thrust (C_T′ calibrated per mesh) and a smooth force kernel treats free, yawed and waked rotors consistently. A stair-stepped disk of cells, by contrast, changes its volume by up to 15 % with the yaw angle and makes the power of a yawed rotor depend on the mesh topology.",
+"The method is verified: the thrust iteration converges in four outer steps, the rotor-averaged wake velocity at 7 D changes by 0.8 % between meshes with 121k and 674k cells, and the steering gain by 0.3 percentage points between D/8 and D/12; the ABL profiles are maintained through the empty domain within 0.1 %.",
+"The power loss of a yawed rotor follows cos^p(γ) with p = 1.8–2.0 in both phases, consistent with the value of 1.88 used by FLORIS, without being imposed.",
+"With uniform inflow, the CFD finds the optimum yaw angle at 25° with a gain of +5.2 % of total power, against 24° and +6.1 % in FLORIS. The wake is deflected by 55–75 % of the FLORIS value, which reduces the gain at small yaw angles.",
+"With ABL inflow and the standard surface-layer treatment, the deflection drops further and the gain to +0.5 % at 20°, while FLORIS with shear predicts +6.2 %. The yawed wake becomes tilted, with its lower part held near the rotor axis by the ground. A sensitivity study shows that the higher ambient eddy viscosity of the surface layer reduces the deflection, while the ground keeps the lower part of the wake deep: RANS predictions of wake steering are highly sensitive to the ambient turbulence model."
+],
+"instance": 4
+},
+{
+"type": "p",
+"text": "The work can be extended in several directions. The most important is a comparison with LES of the same configuration, which would decide how much of the deflection difference is due to the turbulence model. Modified turbulence models for wakes, an actuator line or a rotating actuator disk with blade-element forces, more wind speeds and spacings, a row of three or more turbines to capture secondary steering, and stable stratification with wind veer are natural next steps. The Fluent set-up provided with this work allows an independent cross-check of the phase B1 results with a commercial solver. Finally, the fast post-processing and the reproducible workflow make the CFD model suitable for training a data-driven surrogate of the yawed wake that could be compared directly with the engineering models."
+},
+{
+"type": "chapter",
+"text": "References"
+},
+{
+"type": "refs",
+"items": [
+"Barthelmie, R. J., Hansen, K., Frandsen, S. T., et al. (2009). Modelling and measuring flow and wind turbine wakes in large wind farms offshore. Wind Energy, 12(5), 431–444.",
+"Stevens, R. J. A. M., & Meneveau, C. (2017). Flow structure and turbulence in wind farms. Annual Review of Fluid Mechanics, 49, 311–339.",
+"Porté-Agel, F., Bastankhah, M., & Shamsoddin, S. (2020). Wind-turbine and wind-farm flows: a review. Boundary-Layer Meteorology, 174, 1–59.",
+"Veers, P., Dykes, K., Lantz, E., et al. (2019). Grand challenges in the science of wind energy. Science, 366(6464), eaau2027.",
+"Meyers, J., Bottasso, C., Dykes, K., Fleming, P., Gebraad, P., Giebel, G., Göçmen, T., & van Wingerden, J.-W. (2022). Wind farm flow control: prospects and challenges. Wind Energy Science, 7(6), 2271–2306.",
+"Adaramola, M. S., & Krogstad, P.-Å. (2011). Experimental investigation of wake effects on wind turbine performance. Renewable Energy, 36(8), 2078–2086.",
+"Fleming, P. A., Gebraad, P. M. O., Lee, S., van Wingerden, J.-W., Johnson, K., Churchfield, M., Michalakes, J., Spalart, P., & Moriarty, P. (2014). Evaluating techniques for redirecting turbine wakes using SOWFA. Renewable Energy, 70, 211–218.",
+"Gebraad, P. M. O., Teeuwisse, F. W., van Wingerden, J. W., Fleming, P. A., Ruben, S. D., Marden, J. R., & Pao, L. Y. (2016). Wind plant power optimization through yaw control using a parametric model for wake effects – a CFD simulation study. Wind Energy, 19(1), 95–114.",
+"Fleming, P., King, J., Dykes, K., Simley, E., Roadman, J., Scholbrock, A., et al. (2019). Initial results from a field campaign of wake steering applied at a commercial wind farm – Part 1. Wind Energy Science, 4(2), 273–285.",
+"Howland, M. F., Lele, S. K., & Dabiri, J. O. (2019). Wind farm power optimization through wake steering. Proceedings of the National Academy of Sciences, 116(29), 14495–14500.",
+"Doekemeijer, B. M., Kern, S., Maturu, S., Kanev, S., Salbert, B., Schreiber, J., et al. (2021). Field experiment for open-loop yaw-based wake steering at a commercial onshore wind farm in Italy. Wind Energy Science, 6(1), 159–176.",
+"NREL (2024). FLORIS: FLOw Redirection and Induction in Steady State, version 4. https://github.com/NREL/floris.",
+"Bastankhah, M., & Porté-Agel, F. (2016). Experimental and theoretical study of wind turbine wakes in yawed conditions. Journal of Fluid Mechanics, 806, 506–541.",
+"King, J., Fleming, P., King, R., Martínez-Tossas, L. A., Bay, C. J., Mudafort, R., & Simley, E. (2021). Control-oriented model for secondary effects of wake steering. Wind Energy Science, 6(3), 701–714.",
+"Sanderse, B., van der Pijl, S. P., & Koren, B. (2011). Review of computational fluid dynamics for wind turbine wake aerodynamics. Wind Energy, 14(7), 799–819.",
+"van der Laan, M. P., Sørensen, N. N., Réthoré, P.-E., Mann, J., Kelly, M. C., Troldborg, N., Schepers, J. G., & Machefaux, E. (2015). An improved k-ε model applied to a wind turbine wake in atmospheric turbulence. Wind Energy, 18(5), 889–907.",
+"Gaertner, E., Rinker, J., Sethuraman, L., Zahle, F., Anderson, B., Barter, G., et al. (2020). Definition of the IEA 15-Megawatt Offshore Reference Wind Turbine. Technical Report NREL/TP-5000-75698, National Renewable Energy Laboratory, Golden, CO.",
+"Weller, H. G., Tabor, G., Jasak, H., & Fureby, C. (1998). A tensorial approach to computational continuum mechanics using object-oriented techniques. Computers in Physics, 12(6), 620–631.",
+"Menter, F. R. (1994). Two-equation eddy-viscosity turbulence models for engineering applications. AIAA Journal, 32(8), 1598–1605.",
+"Vermeer, L. J., Sørensen, J. N., & Crespo, A. (2003). Wind turbine wake aerodynamics. Progress in Aerospace Sciences, 39(6–7), 467–510.",
+"Crespo, A., Hernández, J., & Frandsen, S. (1999). Survey of modelling methods for wind turbine wakes and wind farms. Wind Energy, 2(1), 1–24.",
+"Calaf, M., Meneveau, C., & Meyers, J. (2010). Large eddy simulation study of fully developed wind-turbine array boundary layers. Physics of Fluids, 22(1), 015110.",
+"Jensen, N. O. (1983). A note on wind generator interaction. Risø-M-2411, Risø National Laboratory, Roskilde.",
+"Katić, I., Højstrup, J., & Jensen, N. O. (1986). A simple model for cluster efficiency. Proceedings of the European Wind Energy Association Conference and Exhibition, Rome, 407–410.",
+"Frandsen, S., Barthelmie, R., Pryor, S., et al. (2006). Analytical modelling of wind speed deficit in large offshore wind farms. Wind Energy, 9(1–2), 39–53.",
+"Bastankhah, M., & Porté-Agel, F. (2014). A new analytical model for wind-turbine wakes. Renewable Energy, 70, 116–123.",
+"Niayifar, A., & Porté-Agel, F. (2016). Analytical modeling of wind farms: a new approach for power prediction. Energies, 9(9), 741.",
+"Medici, D., & Alfredsson, P. H. (2006). Measurements on a wind turbine wake: 3D effects and bluff body vortex shedding. Wind Energy, 9(3), 219–236.",
+"Jiménez, Á., Crespo, A., & Migoya, E. (2010). Application of a LES technique to characterize the wake deflection of a wind turbine in yaw. Wind Energy, 13(6), 559–572.",
+"Howland, M. F., Bossuyt, J., Martínez-Tossas, L. A., Meyers, J., & Meneveau, C. (2016). Wake structure in actuator disk models of wind turbines in yaw under uniform inflow conditions. Journal of Renewable and Sustainable Energy, 8(4), 043301.",
+"Shapiro, C. R., Gayme, D. F., & Meneveau, C. (2018). Modelling yawed wind turbine wakes: a lifting line approach. Journal of Fluid Mechanics, 841, R1.",
+"Martínez-Tossas, L. A., Annoni, J., Fleming, P. A., & Churchfield, M. J. (2019). The aerodynamics of the curled wake: a simplified model in view of flow control. Wind Energy Science, 4(1), 127–138.",
+"Bartl, J., Mühle, F., Schottler, J., Sætran, L., Peinke, J., Adaramola, M., & Hölling, M. (2018). Wind tunnel experiments on wind turbine wakes in yaw: effects of inflow turbulence and shear. Wind Energy Science, 3(1), 329–343.",
+"Simley, E., Fleming, P., Girard, N., Alloin, L., Godefroy, E., & Duc, T. (2021). Results from a wake-steering experiment at a commercial wind plant: investigating the wind speed dependence of wake-steering performance. Wind Energy Science, 6(6), 1427–1453.",
+"Mikkelsen, R. (2003). Actuator disc methods applied to wind turbines. PhD thesis, Technical University of Denmark, Lyngby.",
+"Sørensen, J. N., & Shen, W. Z. (2002). Numerical modeling of wind turbine wakes. Journal of Fluids Engineering, 124(2), 393–399.",
+"Shapiro, C. R., Gayme, D. F., & Meneveau, C. (2019). Filtered actuator disks: theory and application to wind turbine models in large eddy simulation. Wind Energy, 22(10), 1414–1420.",
+"Churchfield, M. J., Lee, S., Michalakes, J., & Moriarty, P. J. (2012). A numerical study of the effects of atmospheric and wake turbulence on wind turbine dynamics. Journal of Turbulence, 13, N14.",
+"van der Laan, M. P., Sørensen, N. N., Réthoré, P.-E., Mann, J., Kelly, M. C., & Troldborg, N. (2015). The k-ε-fP model applied to double wind turbine wakes using different actuator disk force methods. Wind Energy, 18(12), 2223–2240.",
+"Spalart, P. R., & Rumsey, C. L. (2007). Effective inflow conditions for turbulence models in aerodynamic calculations. AIAA Journal, 45(10), 2544–2553.",
+"Richards, P. J., & Hoxey, R. P. (1993). Appropriate boundary conditions for computational wind engineering models using the k-ε turbulence model. Journal of Wind Engineering and Industrial Aerodynamics, 46–47, 145–153.",
+"Hargreaves, D. M., & Wright, N. G. (2007). On the use of the k-ε model in commercial CFD software to model the neutral atmospheric boundary layer. Journal of Wind Engineering and Industrial Aerodynamics, 95(5), 355–369.",
+"Richards, P. J., & Norris, S. E. (2011). Appropriate boundary conditions for computational wind engineering models revisited. Journal of Wind Engineering and Industrial Aerodynamics, 99(4), 257–266.",
+"Hu, P., Li, Y., Cai, C. S., Liao, H., & Xu, G. J. (2013). Numerical simulation of the neutral equilibrium atmospheric boundary layer using the SST k-ω turbulence model. Wind and Structures, 17(1), 87–105.",
+"Juretić, F., & Kozmar, H. (2014). Computational modeling of the atmospheric boundary layer using various two-equation turbulence models. Wind and Structures, 19(6), 687–708.",
+"Burton, T., Jenkins, N., Sharpe, D., & Bossanyi, E. (2011). Wind Energy Handbook (2nd ed.). Wiley, Chichester.",
+"Glauert, H. (1935). Airplane propellers. In W. F. Durand (Ed.), Aerodynamic Theory, Vol. IV, Division L, 169–360. Springer, Berlin.",
+"Betz, A. (1920). Das Maximum der theoretisch möglichen Ausnützung des Windes durch Windmotoren. Zeitschrift für das gesamte Turbinenwesen, 26, 307–309.",
+"Patankar, S. V., & Spalding, D. B. (1972). A calculation procedure for heat, mass and momentum transfer in three-dimensional parabolic flows. International Journal of Heat and Mass Transfer, 15(10), 1787–1806.",
+"Roache, P. J. (1994). Perspective: a method for uniform reporting of grid refinement studies. Journal of Fluids Engineering, 116(3), 405–413."
+]
+},
+{
+"type": "chapter",
+"text": "Appendix A  Run matrix and computational cost"
+},
+{
+"type": "p",
+"text": "Table 14 lists all simulations of this work. Times are wall-clock times on one core of the cloud workstation used (two cores were available, so two cases ran in parallel)."
+},
+{
+"type": "table",
+"rows": [
+[
+"Case",
+"Phase",
+"Mesh",
+"Cells",
+"Turbines (x, y, yaw)",
+"Iterations",
+"Time [min]"
+],
+[
+"cal_h8_L25",
+"B1 cal.",
+"D/8",
+"121,176",
+"(0, 0, 0°)",
+"800",
+"4.5"
+],
+[
+"cal_h8_L10",
+"B1 cal.",
+"D/8",
+"121,176",
+"(0, 0, 0°)",
+"800",
+"4.5"
+],
+[
+"cal_h8_L07",
+"B1 cal.",
+"D/8",
+"121,176",
+"(0, 0, 0°)",
+"800",
+"4.6"
+],
+[
+"cal_h8_L05",
+"B1 cal.",
+"D/8",
+"121,176",
+"(0, 0, 0°)",
+"800",
+"4.0"
+],
+[
+"ms_h12",
+"B1 cal.",
+"D/12",
+"336,536",
+"(0, 0, 0°)",
+"900",
+"15.7"
+],
+[
+"ms_h16",
+"B1 cal.",
+"D/16",
+"674,424",
+"(0, 0, 0°)",
+"1100",
+"42.8"
+],
+[
+"single_yaw0_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 0°)",
+"950",
+"5.4"
+],
+[
+"single_yaw10_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 10°)",
+"950",
+"5.4"
+],
+[
+"single_yaw20_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 20°)",
+"950",
+"5.6"
+],
+[
+"single_yaw30_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 30°)",
+"950",
+"5.8"
+],
+[
+"pair_yaw0_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 0°); (7, 0, 0°)",
+"950",
+"6.2"
+],
+[
+"pair_yaw10_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 10°); (7, 0, 0°)",
+"950",
+"6.9"
+],
+[
+"pair_yaw20_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 20°); (7, 0, 0°)",
+"950",
+"6.5"
+],
+[
+"pair_yaw25_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 25°); (7, 0, 0°)",
+"950",
+"6.5"
+],
+[
+"pair_yaw30_h8",
+"B1",
+"D/8",
+"121,176",
+"(0, 0, 30°); (7, 0, 0°)",
+"950",
+"6.0"
+],
+[
+"pair_yaw0_h12",
+"B1",
+"D/12",
+"336,536",
+"(0, 0, 0°); (7, 0, 0°)",
+"950",
+"18.7"
+],
+[
+"pair_yaw20_h12",
+"B1",
+"D/12",
+"336,536",
+"(0, 0, 20°); (7, 0, 0°)",
+"950",
+"21.4"
+],
+[
+"abl_empty_h8",
+"B2 cal.",
+"D/8",
+"156,816",
+"(0, 0, 0°)",
+"1200",
+"9.6"
+],
+[
+"abl_cal_h8",
+"B2 cal.",
+"D/8",
+"156,816",
+"(0, 0, 0°)",
+"1000",
+"7.7"
+],
+[
+"abl_cal_h12",
+"B2 cal.",
+"D/12",
+"453,592",
+"(0, 0, 0°)",
+"1100",
+"28.5"
+],
+[
+"abl_single_yaw0_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 0°)",
+"1050",
+"8.6"
+],
+[
+"abl_single_yaw10_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 10°)",
+"1050",
+"8.4"
+],
+[
+"abl_single_yaw20_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 20°)",
+"1050",
+"9.0"
+],
+[
+"abl_single_yaw30_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 30°)",
+"1050",
+"9.5"
+],
+[
+"abl_pair_yaw0_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 0°); (7, 0, 0°)",
+"1200",
+"10.5"
+],
+[
+"abl_pair_yaw10_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 10°); (7, 0, 0°)",
+"1200",
+"10.3"
+],
+[
+"abl_pair_yaw20_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 20°); (7, 0, 0°)",
+"1050",
+"9.9"
+],
+[
+"abl_pair_yaw25_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 25°); (7, 0, 0°)",
+"1050",
+"9.8"
+],
+[
+"abl_pair_yaw30_h8",
+"B2",
+"D/8",
+"156,816",
+"(0, 0, 30°); (7, 0, 0°)",
+"1050",
+"9.5"
+],
+[
+"abl_pair_yaw0_h12",
+"B2",
+"D/12",
+"453,592",
+"(0, 0, 0°); (7, 0, 0°)",
+"1300",
+"38.1"
+],
+[
+"abl_pair_yaw20_h12",
+"B2",
+"D/12",
+"453,592",
+"(0, 0, 20°); (7, 0, 0°)",
+"1150",
+"32.7"
+]
+],
+"caption": "Run matrix (cal. = calibration or mesh study).",
+"widths": [
+2200,
+800,
+700,
+1000,
+2600,
+900,
+870
+]
+},
+{
+"type": "chapter",
+"text": "Appendix B  Solver settings"
+},
+{
+"type": "p",
+"text": "The essential OpenFOAM dictionaries of the phase B1 cases are reproduced below; phase B2 uses the same schemes and solvers, without decay control and with the boundary conditions of Section 7.1."
+},
+{
+"type": "h3",
+"text": "fvSchemes"
+},
+{
+"type": "code",
+"lines": [
+"ddtSchemes      { default steadyState; }",
+"gradSchemes     { default Gauss linear; grad(U) cellLimited Gauss linear 1; }",
+"divSchemes",
+"{",
+"    default none;",
+"    div(phi,U)      bounded Gauss linearUpwind grad(U);",
+"    div(phi,k)      bounded Gauss upwind;",
+"    div(phi,omega)  bounded Gauss upwind;",
+"    div((nuEff*dev2(T(grad(U))))) Gauss linear;",
+"}",
+"laplacianSchemes { default Gauss linear corrected; }",
+"snGradSchemes   { default corrected; }"
+]
+},
+{
+"type": "h3",
+"text": "fvSolution"
+},
+{
+"type": "code",
+"lines": [
+"p      { solver GAMG; smoother DICGaussSeidel; tolerance 1e-7; relTol 0.05; }",
+"U|k|omega { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-9; relTol 0.1; }",
+"SIMPLE { nNonOrthogonalCorrectors 0; consistent yes; }",
+"relaxationFactors { equations { U 0.85; k 0.7; omega 0.7; } fields { p 1.0; } }"
+]
+},
+{
+"type": "h3",
+"text": "turbulenceProperties (phase B1)"
+},
+{
+"type": "code",
+"lines": [
+"RASModel kOmegaSST;",
+"kOmegaSSTCoeffs { decayControl yes; kInf 5.4e-03; omegaInf 1.917; }   // TI 6 %, l = 0.07 D"
+]
+},
+{
+"type": "h3",
+"text": "Disk source (one of twelve weight groups per disk)"
+},
+{
+"type": "code",
+"lines": [
+"disk1_bin11",
+"{",
+"    type vectorSemiImplicitSource;",
+"    vectorSemiImplicitSourceCoeffs",
+"    {",
+"        selectionMode points;  points ((x1 y1 z1) (x2 y2 z2) ...);",
+"        volumeMode absolute;",
+"        injectionRateSuSp { U ((Fx Fy 0) 0); }",
+"    }",
+"}"
+]
+},
+{
+"type": "chapter",
+"text": "Appendix C  Set-up for Ansys Fluent"
+},
+{
+"type": "p",
+"text": "The folder fluent/ of the repository contains the D/8 mesh in Fluent format (wake_h8.msh.gz, coordinates in rotor diameters), a journal (wake_setup.jou) and the values of Table 15. The set-up reproduces the unyawed single-rotor case of phase B1 in dimensional form. Because Fluent was not available, it has not been run; the text-interface prompts differ between Fluent versions, and the README in the folder describes the same steps in the graphical interface:"
+},
+{
+"type": "numbered",
+"items": [
+"read the mesh and scale it by 242.24 in all directions;",
+"select the k-ω SST model and set air to ρ = 1.225 kg/m³, μ = 1.7894·10⁻⁵ kg/(m s);",
+"set the inlet to a velocity inlet (8 m/s, TI 6 %, length scale 16.96 m), the outlet to a pressure outlet, the sides and the hub plane to symmetry;",
+"mark the disk with a cylindrical cell register and separate it into its own cell zone;",
+"add the momentum source to the disk zone and the ambient-turbulence sources to all fluid zones;",
+"use second-order upwind for momentum, first order for k and ω, initialise from the inlet and iterate about 1500 iterations."
+],
+"instance": 3
+},
+{
+"type": "table",
+"rows": [
+[
+"Quantity",
+"Value"
+],
+[
+"thrust of the half rotor",
+"7.028e+05 N"
+],
+[
+"disk volume (52 cells)",
+"1.444e+06 m³"
+],
+[
+"x-momentum source",
+"-0.4868 N/m³"
+],
+[
+"k∞, ω∞",
+"0.3456 m²/s², 0.06330 1/s"
+],
+[
+"k source (all zones)",
+"0.002412 W/m³"
+],
+[
+"ω source (all zones)",
+"0.0003681 kg/(m³ s²)"
+]
+],
+"caption": "Values for the Fluent set-up (unyawed single rotor, mesh D/8).",
+"widths": [
+4300,
+4770
+]
+},
+{
+"type": "chapter",
+"text": "Appendix D  Reproducibility"
+},
+{
+"type": "p",
+"text": "All scripts, the processed results, the figures and the animations are contained in the repository wake-steering-cfd. The sequence of commands is:"
+},
+{
+"type": "code",
+"lines": [
+"pip install -r requirements.txt",
+"python scripts/floris_reference.py            # FLORIS reference",
+"export WSC_RUNS=$PWD/runs                     # OpenFOAM v1912 environment sourced",
+"scripts/run_all.sh A & scripts/run_all.sh B   # phase B1: calibration, mesh study, sweeps",
+"scripts/run_b2.sh A & scripts/run_b2.sh B     # phase B2: ABL inflow",
+"python scripts/analyse.py && python scripts/analyse_b2.py",
+"python scripts/report_figures.py && python scripts/animate.py yaw sections",
+"python report/build_thesis.py && node report/render_thesis.js report/thesis.json report/thesis.docx",
+"pytest -q"
+]
+},
+{
+"type": "p",
+"text": "The complete computation of both phases takes about four hours on a two-core machine. The tests check the mesh grading, momentum theory, the yaw independence of the force kernel and the consistency of the published results."
+}
+]
+}

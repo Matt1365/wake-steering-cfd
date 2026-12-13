@@ -62,6 +62,12 @@ atmospheric boundary layer over rough sea surface (log-law profile, same 8 m/s a
 In the yaw animation, frames between the computed yaw angles (0, 10, 20, 25, 30°) are linear blends of
 the neighbouring converged solutions; the cross-section animation shows computed planes only.
 
+## Scientific report
+
+A thesis-style report (≈55 pages: literature review, theory, method, verification, results of both phases,
+discussion, 50 references, appendices) is in [`report/wake_steering_iea15mw_report.docx`](report/wake_steering_iea15mw_report.docx).
+Animations play in Word for Microsoft 365.
+
 ## Method
 
 - **Mesh:** structured hexahedral block (`src/wsc/case.py`), uniform core of cell size h around both
