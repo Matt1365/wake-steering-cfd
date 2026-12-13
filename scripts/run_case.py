@@ -18,7 +18,8 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from wsc.case import n_cells, run, write_case, write_fvoptions_kernel  # noqa: E402
-from wsc.disk import A_HALF, ct_prime, disk_velocity, induction, thrust  # noqa: E402
+from wsc.disk import A_FULL, A_HALF, ct_prime, disk_velocity, induction, thrust  # noqa: E402
+from wsc import abl  # noqa: E402
 from wsc.field import grid  # noqa: E402
 
 RUNS = os.environ.get("WSC_RUNS", os.path.join(ROOT, "runs"))
@@ -45,15 +46,26 @@ def main():
     ap.add_argument("--relax", type=float, default=0.6)
     ap.add_argument("--length", type=float, default=0.25, help="ambient turbulence length scale / D")
     ap.add_argument("--ti", type=float, default=0.06)
+    ap.add_argument("--abl", action="store_true", help="phase B2: log-law inflow over rough ground")
     ap.add_argument("--fixed-ct", type=float, default=None,
                     help="prescribe T = 1/2 Ct A U_inf^2 (single turbine, calibration of Ct')")
     a = ap.parse_args()
     turbines = [tuple(float(v) for v in t.split(",")) for t in a.turbines.split(";")]
     ctp = a.ctp or ct_prime(CT)
     case = os.path.join(RUNS, a.name)
-    write_case(case, a.h, turbines, ti=a.ti, length=a.length)
-    run(case, "blockMesh && topoSet", "log.mesh")
-    area, zc, u_ref = A_HALF, 0.0, 1.0
+    if a.abl:
+        ustar, z0 = abl.write_abl_case(case, a.h, turbines, ti_hub=a.ti)
+        run(case, "blockMesh", "log.mesh")
+        abl.write_abl_fields(case, ustar, z0)
+        area, zc = A_FULL, abl.Z_HUB
+        # undisturbed rotor-averaged inflow speed (reference for Ct)
+        zz = np.linspace(zc - 0.5, zc + 0.5, 2001)
+        chord = 2 * np.sqrt(np.clip(0.25 - (zz - zc) ** 2, 0, None))
+        u_ref = float(np.sum(abl.profiles(zz, ustar, z0)[0] * chord) / np.sum(chord))
+    else:
+        write_case(case, a.h, turbines, ti=a.ti, length=a.length)
+        run(case, "blockMesh && topoSet", "log.mesh")
+        area, zc, u_ref = A_HALF, 0.0, 1.0
     g = grid(case)
     ud0 = 1 - induction(CT)
     T = [thrust(ctp, u_ref * ud0 * (1 if i == 0 else 0.75), area) for i in range(len(turbines))]
@@ -76,9 +88,9 @@ def main():
         if (change < 2e-3 and step >= 3) or (a.fixed_ct is not None and step >= 1):
             break
     # final consistent state: forces T were used for the last solution, ud measured on it
-    out = {"name": a.name, "h": a.h, "cells": n_cells(a.h), "turbines": turbines, "ctp": ctp, "ct": CT,
+    out = {"name": a.name, "h": a.h, "cells": abl.n_cells(a.h) if a.abl else n_cells(a.h), "turbines": turbines, "ctp": ctp, "ct": CT,
            "ti": a.ti, "length": a.length, "ud": ud,
-           "u_ref": u_ref,
+           "abl": a.abl, "u_ref": u_ref,
            "ct_inf": [hist[-1]["T"][i] / (0.5 * area * u_ref ** 2) for i in range(len(turbines))],
            "power_rel": [u ** 3 / ud[0] ** 3 for u in ud],
            "ctp_effective": [hist[-1]["T"][i] / (0.5 * area * u ** 2) for i, u in enumerate(ud)], "history": hist}

@@ -131,13 +131,47 @@ def anim_sections():
     save(FuncAnimation(fig, draw, frames=len(seq)), "wake_cross_sections.gif", fps=10)
 
 
+def anim_sections_abl():
+    from wsc import abl
+    cases = [("abl_single_yaw0_h8", "yaw 0°"), ("abl_single_yaw30_h8", "yaw 30°")]
+    g = grid(os.path.join(RUNS, cases[0][0]))
+    E = as_grid(read_field(os.path.join(RUNS, "abl_empty_h8"), "U"), g)
+    data = [as_grid(read_field(os.path.join(RUNS, c), "U"), g) for c, _ in cases]
+    ix = np.where((g["x"] > -0.5) & (g["x"] < 14))[0]
+    jy = np.where(abs(g["y"]) < 1.8)[0]
+    kz = np.where(g["z"] < 1.6)[0]
+    y, z = g["y"][jy], g["z"][kz]
+    seq = list(ix[::2]) + [ix[-1]] * 8
+    fig, ax = plt.subplots(1, 2, figsize=(9.2, 3.3), dpi=80)
+    fig.subplots_adjust(top=0.78, bottom=0.14, wspace=0.12)
+
+    def draw(f):
+        i = seq[f]
+        for a, (c, lab), V in zip(ax, cases, data):
+            a.clear()
+            sub = V[np.ix_(kz, jy)][:, :, i]
+            dfc = E[np.ix_(kz, jy)][:, :, i, 0] - sub[..., 0]
+            a.pcolormesh(y, z, dfc, cmap="viridis", vmin=0, vmax=0.45, shading="gouraud", rasterized=True)
+            s_ = 2
+            a.quiver(y[::s_], z[::s_], sub[::s_, ::s_, 1], sub[::s_, ::s_, 2], color="w", scale=0.9, width=0.003)
+            a.add_patch(plt.Circle((0, abl.Z_HUB), 0.5, fill=False, ls="--", color="w", lw=1))
+            a.axhline(0, color="#78350f", lw=3)
+            a.set(xlim=(-1.8, 1.8), ylim=(0, 1.6), aspect="equal", xlabel="y / D (looking downstream)")
+            a.set_title(lab, fontsize=10)
+        ax[0].set_ylabel("z / D (ground at 0)")
+        fig.suptitle(f"Atmospheric boundary layer: wake cross-section at x = {g['x'][i]:.2f} D, velocity deficit "
+                     "(colour) and in-plane velocity (arrows)\nThe yawed wake is pushed sideways; shear and ground break the up-down symmetry",
+                     fontsize=10)
+    save(FuncAnimation(fig, draw, frames=len(seq)), "wake_cross_sections_abl.gif", fps=10)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("which", nargs="+", choices=["yaw", "sections"])
+    ap.add_argument("which", nargs="+", choices=["yaw", "sections", "sections_abl"])
     a = ap.parse_args()
     style()
     for w in a.which:
-        {"yaw": anim_yaw, "sections": anim_sections}[w]()
+        {"yaw": anim_yaw, "sections": anim_sections, "sections_abl": anim_sections_abl}[w]()
 
 
 if __name__ == "__main__":

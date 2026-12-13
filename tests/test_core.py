@@ -57,3 +57,21 @@ def test_published_results_are_consistent():
     assert 15 <= p["best_yaw_floris"] <= 30
     powers = s["single_power_yaw"]
     assert powers["0"] == 1.0 and powers["10"] > powers["20"] > powers["30"]
+
+
+def test_abl_log_law_gives_target_hub_values():
+    from wsc import abl
+    ustar, z0 = abl.log_law(0.06)
+    U, k, _ = abl.profiles(np.array([abl.Z_HUB]), ustar, z0)
+    assert abs(U[0] - 1) < 1e-12
+    assert abs(math.sqrt(2 * k[0] / 3) / U[0] - 0.06) < 1e-12
+    assert 0.08 < abl.shear_exponent(ustar, z0) < 0.12
+
+
+def test_abl_inflow_is_horizontally_homogeneous():
+    s = json.load(open(os.path.join(ROOT, "results", "b2", "summary_b2.json")))
+    for r in s["empty_domain"]:
+        assert abs(r["U_hub"] - 1) < 2e-3
+        assert abs(r["TI_hub_percent"] - 6) < 0.1
+    exps = [r["p_exponent"] for r in s["single"] if r["yaw"] > 0]
+    assert all(1.6 < e < 2.2 for e in exps)
