@@ -1,0 +1,131 @@
+{
+ "calibration": {
+  "chosen_length_D": 0.07,
+  "rotor_avg_7D_cfd": 0.7405154146153846,
+  "rotor_avg_7D_floris": 0.7327923517715771
+ },
+ "mesh_study": [
+  {
+   "mesh": "D/8",
+   "cells": 121176,
+   "u_disk": 0.7742,
+   "ctp_effective": 1.2979,
+   "centre_3D": 0.536,
+   "centre_5D": 0.5909,
+   "centre_7D": 0.649,
+   "centre_10D": 0.7089,
+   "rotor_avg_5D": 0.703,
+   "rotor_avg_7D": 0.7405,
+   "rotor_avg_10D": 0.7775
+  },
+  {
+   "mesh": "D/12",
+   "cells": 336536,
+   "u_disk": 0.7634,
+   "ctp_effective": 1.335,
+   "centre_3D": 0.5233,
+   "centre_5D": 0.5882,
+   "centre_7D": 0.6517,
+   "centre_10D": 0.7127,
+   "rotor_avg_5D": 0.7034,
+   "rotor_avg_7D": 0.7419,
+   "rotor_avg_10D": 0.7799
+  },
+  {
+   "mesh": "D/16",
+   "cells": 674424,
+   "u_disk": 0.7582,
+   "ctp_effective": 1.3534,
+   "centre_3D": 0.5174,
+   "centre_5D": 0.5879,
+   "centre_7D": 0.6534,
+   "centre_10D": 0.7144,
+   "rotor_avg_5D": 0.7095,
+   "rotor_avg_7D": 0.7471,
+   "rotor_avg_10D": 0.7832
+  }
+ ],
+ "deflection_7D": {
+  "10": {
+   "openfoam": 0.17792647878914467,
+   "floris": 0.3244847396238149
+  },
+  "20": {
+   "openfoam": 0.3296502000756639,
+   "floris": 0.5204160738927694
+  },
+  "30": {
+   "openfoam": 0.4319692196402083,
+   "floris": 0.5891856059946532
+  }
+ },
+ "single_power_yaw": {
+  "0": 1.0,
+  "10": 0.9723414181019184,
+  "20": 0.8889487607925576,
+  "30": 0.7450588062214353
+ },
+ "pair": {
+  "openfoam": [
+   {
+    "yaw": 0,
+    "ud1": 0.7742,
+    "ud2": 0.5689,
+    "P1_MW": 6.3878,
+    "P2_MW": 2.5352,
+    "P_total_MW": 8.923,
+    "gain_percent": 0.0
+   },
+   {
+    "yaw": 10,
+    "ud1": 0.767,
+    "ud2": 0.591,
+    "P1_MW": 6.2112,
+    "P2_MW": 2.8421,
+    "P_total_MW": 9.0533,
+    "gain_percent": 1.4611
+   },
+   {
+    "yaw": 20,
+    "ud1": 0.7444,
+    "ud2": 0.6422,
+    "P1_MW": 5.6787,
+    "P2_MW": 3.6471,
+    "P_total_MW": 9.3258,
+    "gain_percent": 4.5144
+   },
+   {
+    "yaw": 25,
+    "ud1": 0.725,
+    "ud2": 0.67,
+    "P1_MW": 5.2472,
+    "P2_MW": 4.1399,
+    "P_total_MW": 9.3871,
+    "gain_percent": 5.202
+   },
+   {
+    "yaw": 30,
+    "ud1": 0.7018,
+    "ud2": 0.6932,
+    "P1_MW": 4.7598,
+    "P2_MW": 4.5853,
+    "P_total_MW": 9.3451,
+    "gain_percent": 4.7307
+   }
+  ],
+  "best_yaw_openfoam": 25,
+  "best_gain_openfoam": 5.202020249083916,
+  "best_yaw_floris": 24,
+  "best_gain_floris": 6.0757094666137546,
+  "P2_over_P1_yaw0": {
+   "openfoam": 0.3968763018170315,
+   "floris": 0.3780971721403929
+  }
+ },
+ "pair_mesh_check": {
+  "gain20_h8": 4.5144045868172,
+  "gain20_h12": 4.255299419313219,
+  "P2_over_P1_yaw0_h8": 0.39687630181703154,
+  "P2_over_P1_yaw0_h12": 0.4029323494837881
+ }
+}

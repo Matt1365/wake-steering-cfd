@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wsc"
+version = "1.0.0"
+description = "Wake steering of the IEA 15 MW turbine: OpenFOAM actuator-disk RANS compared with FLORIS"
+authors = [{ name = "Mahdi Asqarian" }]
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["numpy>=2.0", "pandas>=2.0", "matplotlib>=3.8", "pyyaml>=6.0", "pillow>=10.0", "floris>=4.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
