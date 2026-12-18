@@ -65,7 +65,7 @@ the neighbouring converged solutions; the cross-section animation shows computed
 ## Scientific report
 
 A thesis-style report (≈55 pages: literature review, theory, method, verification, results of both phases,
-discussion, 50 references, appendices) is in [`report/wake_steering_iea15mw_report.docx`](report/wake_steering_iea15mw_report.docx).
+discussion, 50 references, appendices) is in [`report/wake_steering_iea15mw_report.pdf`](report/wake_steering_iea15mw_report.pdf).
 Animations play in Word for Microsoft 365.
 
 ## Method
